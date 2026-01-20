@@ -24,6 +24,14 @@ type
     Height : Integer;
   end;
 
+type
+  TRawSurface = record
+    Width  : Integer;
+    Height : Integer;
+    Stride : Integer;
+    Pixels : PByte;
+  end;
+
 { ===============================
   Text rendering interface
   =============================== }
@@ -69,6 +77,11 @@ type
     procedure Line(X1, Y1, X2, Y2: LongInt; Color: Byte);
     procedure Rect(X, Y, W, H: LongInt; Color: Byte);
     procedure FillRect(X, Y, W, H: LongInt; Color: Byte);
+
+    { Blitting }
+    procedure Blit(const Src: TRawSurface; X, Y: LongInt);
+    procedure BlitTransparent(const Src: TRawSurface; X, Y: LongInt; Transparent: Byte);
+    procedure Tile(const Src: TRawSurface; X, Y, W, H: LongInt);
   end;
 
 { ===============================

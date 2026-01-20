@@ -9,19 +9,20 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 ## Line Index
 
 - Overview: 5
-- Repository map: 26
-- Entry points and lifecycle: 39
-- Engine state: 58
-- Logging: 70
-- Screen system: 75
-- Rendering system: 94
-- Input system: 153
-- Platform layer: 185
-- Application screens: 192
-- Runtime flow (current): 203
-- Known limitations: 219
-- Planned architecture: 226
-- Extension guidelines: 241
+- Repository map: 27
+- Entry points and lifecycle: 40
+- Engine state: 59
+- Logging: 71
+- Sound system: 76
+- Screen system: 89
+- Rendering system: 108
+- Input system: 173
+- Platform layer: 205
+- Application screens: 212
+- Runtime flow (current): 223
+- Known limitations: 239
+- Planned architecture: 246
+- Extension guidelines: 260
 
 ## Repository map
 
@@ -72,6 +73,19 @@ Notes:
 - `src/engine/core/englog.pas` provides minimal runtime logging for DOS debugging.
 - Avoid logging during video mode transitions; excessive mode switches can corrupt log output.
 
+## Sound system
+
+- `src/engine/core/engsound.pas` provides a minimal WAV playback API.
+- `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode.
+- Linux uses SDL2 audio (WAV loaded via `SDL_LoadWAV`, queued to an audio device); PC speaker mode is a no-op.
+- DOS uses a software mixer at 22.05 kHz, mono:
+  - SB8 uses 8-bit auto-init DMA (`D` channel).
+  - SB16 uses 16-bit auto-init DMA (`H` channel) with signed 16-bit samples.
+  - PC speaker mode is stubbed.
+- DOS sound reads `BLASTER` (defaults `A220 I7 D1`).
+- `SoundUpdate` tracks IRQ stalls and can restart DMA if IRQs stop advancing; this avoids silent playback after bursts.
+- Debug toggles in `engsound.pas` (`SOUND_DEBUG_DMA`, `SOUND_DEBUG_AUDIO`, `SOUND_DEBUG_TEST_TONE`) are for diagnostics only; keep them off in normal runs and never log from the IRQ handler.
+
 ## Screen system
 
 ### Base screen
@@ -100,6 +114,7 @@ Critical rule:
   - `ITextRender` and `IBasic2DRender`
   - `IRenderBackend`
   - `TSurfaceDesc`
+  - `TRawSurface` for lightweight blitting
 
 Screen-to-hardware flow:
 
@@ -126,6 +141,7 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - Linear 8-bit framebuffer (`PByte`)
 - Renderer: `src/engine/render/rend2d.pas` (`TBasic2DRenderer`)
   - Implements pixels, lines, rects, fill rects
+  - Adds `Blit`, `BlitTransparent`, and `Tile`
 - Backend: `src/engine/render/backvga.pas` (`TVGABackend`)
   - DOS Mode 13h
   - Copies the surface to VGA memory
@@ -139,6 +155,10 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - Palette-expanded from the 8-bit surface
 - Palette: `src/engine/render/palette.pas`
   - Shared VGA 256-color palette (6-bit DAC + ARGB conversion)
+- Textures and sprites:
+  - `src/engine/render/tex2d.pas` (`TTexture2D`)
+  - `src/engine/render/pcx.pas` (8-bit PCX loader, palette-mapped to VGA 256)
+  - `src/engine/render/sprite2d.pas` (`TSprite2D` with optional transparent keying and named animations)
 
 Protected-mode VGA detail:
 - In GO32V2, VGA memory cannot be accessed via a normal pointer. `TVGABackend` uses an absolute segment mapping at `$A000:0000`.
@@ -198,7 +218,7 @@ Protected-mode VGA detail:
   - Axis focus and calibration tracking in Basic2D
   - Slider bars with focal markers for axis values
 - `src/app/scrdem2d.pas` demonstrates Basic2D rendering:
-  - Moving box, crosshair, frame, and animation line
+  - Tileable PCX background, sprite blit, crosshair, and overlay
 
 ## Runtime flow (current)
 
@@ -214,7 +234,7 @@ AppMain loop
 
 Notes:
 - Screen switching happens inside `AppMain` based on edge-triggered key input.
-- The screen manager handles backend init/shutdown per screen change.
+- Backends are initialized once when the global render mode is set; screen transitions do not change video modes.
 
 ## Known limitations
 
@@ -229,7 +249,6 @@ Near-term:
 - Add vsync wait using `$3DA`.
 
 Mid-term:
-- Sprite blitting.
 - Tilemaps.
 - UI widgets.
 

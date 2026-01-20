@@ -202,6 +202,7 @@ The application sets a single **global render mode** (text or Basic2D) via `SetR
 * Backend: `TVGABackend` (Mode 13h)
 * Backend: `TSVGABackend` (VBE 640x480 preferred, 640x400 fallback, 2x upscale from 320x200 with letterbox as needed)
 * Backend: `TSDLBackend` (SDL2 window + texture, palette-expanded from 8-bit surface)
+* Textures/Sprites: `TTexture2D` + `TSprite2D`, loaded via `pcx.pas` and drawn with renderer blit/tile helpers
 
 Important DOS detail: GO32V2 protected mode cannot address VGA memory with a normal pointer. The VGA backend uses an absolute segment mapping at `$A000:0000` to write the framebuffer.
 
@@ -268,7 +269,7 @@ The joystick calibration screen is both a tool and a reference implementation:
 ### 2D Demo Screen (`scrdem2d.pas`)
 
 * Render mode: `rmBasic2D`
-* Demonstrates pixels, lines, rects, fill rects, and animation
+* Demonstrates pixels, lines, rects, fill rects, tiling, and sprite blits
 
 ### Screen switching (`helloapp.pas`)
 
@@ -321,11 +322,18 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Basic2D rendering pipeline (DOS VGA/SVGA + Linux SDL)
 * Configurable Basic2D surface size (`SetBasic2DSize` in `RendCfg`)
 * 2D demo screen
+* PCX texture loading (8-bit, palette-mapped to VGA 256)
+* Sprite blitting with optional transparent keying
+* Sprite animations with named states and frame timing
+* Tileable background rendering (Basic2D)
+* WAV sound playback (SDL audio + DOS Sound Blaster)
+* Sound mode selection (`SoundSetMode`) for SB16 16-bit or SB 8-bit output (auto-init DMA with IRQ stall watchdog on DOS)
 
 ### Known limitation
 
 * DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox for SVGA or force VGA.
 * DOS build uses 8.3 filenames when copying sources; keep unit filenames short (e.g., `RendCfg`).
+* DOS audio uses Sound Blaster at 22.05 kHz and requires a valid `BLASTER` env (or defaults to `A220 I7 D1`). SB16 16-bit mode uses `H` DMA (default `5`); PC speaker mode is a stub.
 
 ---
 
@@ -340,7 +348,6 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Survival / simulation gameplay framework
 * VGA palette control
 * VGA vsync wait (`$3DA`)
-* Sprite blitting
 * Tilemaps
 * UI widgets
 * Software 3D / wireframe mode

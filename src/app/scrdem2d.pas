@@ -9,7 +9,13 @@ uses
   InpState,
   Render,
   RendCfg,
-  EngState;
+  EngState,
+  Tex2D,
+  Sprite2D,
+  PCX,
+  SysUtils,
+  EngLog,
+  EngSound;
 
 type
   TDemo2DScreen = class(TScreen)
@@ -19,10 +25,23 @@ type
     Frame    : LongInt;
     SurfW    : Integer;
     SurfH    : Integer;
+    BallW    : Integer;
+    BallH    : Integer;
+    GrassTex : TTexture2D;
+    BallTex  : TTexture2D;
+    BallTex2 : TTexture2D;
+    BallTex3 : TTexture2D;
+    BallSprite : TSprite2D;
+    LastTick : LongWord;
+    LastAnimSwitch : LongWord;
+    UseAltAnim : Boolean;
+    HasAltAnim : Boolean;
+    BounceSound : TSound;
   public
     constructor Create; override;
 
     procedure Enter; override;
+    procedure Leave; override;
     procedure Update(const Input: TInpState); override;
     procedure RenderBasic2D(const R: IBasic2DRender); override;
   end;
@@ -55,6 +74,21 @@ const
     SEG_A or SEG_B or SEG_C or SEG_D or SEG_E or SEG_F or SEG_G, { 8 }
     SEG_A or SEG_B or SEG_C or SEG_D or SEG_F or SEG_G          { 9 }
   );
+
+function AssetPath(const Rel: String): String;
+var
+  base : String;
+  candidate : String;
+begin
+  base := ExtractFilePath(ParamStr(0));
+  if base = '' then
+    base := '.' + PathDelim;
+  candidate := IncludeTrailingPathDelimiter(base) + Rel;
+  if FileExists(candidate) then
+    Result := candidate
+  else
+    Result := Rel;
+end;
 
 procedure DrawDigit(
   const R: IBasic2DRender;
@@ -216,10 +250,69 @@ end;
 procedure TDemo2DScreen.Enter;
 var
   desc : TSurfaceDesc;
+  transparent : Integer;
+  grassPath : String;
+  ballPath : String;
 begin
   desc := GetBasic2DSize;
   SurfW := desc.Width;
   SurfH := desc.Height;
+
+  GrassTex := nil;
+  BallTex := nil;
+  BallTex2 := nil;
+  BallTex3 := nil;
+  BallSprite := nil;
+  BallW := 40;
+  BallH := 40;
+  LastTick := 0;
+  LastAnimSwitch := 0;
+  UseAltAnim := False;
+  HasAltAnim := False;
+  BounceSound := nil;
+
+  grassPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'grass.pcx');
+  LogMsg('ScrDem2D: grass path=' + grassPath);
+  if LoadPCXTexture(grassPath, $FFFFFFFF, GrassTex, transparent) then
+  begin
+    { No transparency for grass }
+  end;
+
+  ballPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'ball.pcx');
+  LogMsg('ScrDem2D: ball path=' + ballPath);
+  if LoadPCXTexture(ballPath, $FF00FF, BallTex, transparent) then
+  begin
+    BallSprite := TSprite2D.Create(BallTex);
+    BallSprite.Transparent := transparent;
+    BallSprite.AddAnimation('idle', [BallTex], 0);
+    BallSprite.SetAnimation('idle');
+    BallW := BallTex.Width;
+    BallH := BallTex.Height;
+
+    ballPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'ball2.pcx');
+    LogMsg('ScrDem2D: ball2 path=' + ballPath);
+    if LoadPCXTexture(ballPath, $FF00FF, BallTex2, transparent) then
+    begin
+      ballPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'ball3.pcx');
+      LogMsg('ScrDem2D: ball3 path=' + ballPath);
+      if LoadPCXTexture(ballPath, $FF00FF, BallTex3, transparent) then
+      begin
+        BallSprite.AddAnimation('idle2', [BallTex2, BallTex3], 200);
+        HasAltAnim := True;
+      end;
+    end;
+  end;
+
+  LastTick := GetTickCount64;
+  LastAnimSwitch := LastTick;
+
+  if SoundGetMode = smSB16 then
+    ballPath := AssetPath('assets' + PathDelim + 'wav' + PathDelim + 'bounce2.wav')
+  else
+    ballPath := AssetPath('assets' + PathDelim + 'wav' + PathDelim + 'bounce.wav');
+  LogMsg('ScrDem2D: bounce path=' + ballPath);
+  if not SoundLoadWav(ballPath, BounceSound) then
+    BounceSound := nil;
 
   { Initial position and velocity }
   X := 40;
@@ -229,26 +322,85 @@ begin
   Frame := 0;
 end;
 
+procedure TDemo2DScreen.Leave;
+begin
+  FreeAndNil(BounceSound);
+  FreeAndNil(BallSprite);
+  FreeAndNil(BallTex);
+  FreeAndNil(BallTex2);
+  FreeAndNil(BallTex3);
+  FreeAndNil(GrassTex);
+end;
+
 { ---------------- Update ---------------- }
 
 procedure TDemo2DScreen.Update(const Input: TInpState);
 var
   w, h : Integer;
+  maxX : Integer;
+  maxY : Integer;
+  nowTick : LongWord;
+  deltaMs : Integer;
+  bounced : Boolean;
 begin
   Inc(Frame);
 
-  { Move box }
+  nowTick := GetTickCount64;
+  deltaMs := Integer(nowTick - LastTick);
+  LastTick := nowTick;
+
+  if (BallSprite <> nil) and (deltaMs > 0) then
+    BallSprite.Update(deltaMs);
+
+  if HasAltAnim and (nowTick - LastAnimSwitch >= 5000) then
+  begin
+    if UseAltAnim then
+    begin
+      if BallSprite.SetAnimation('idle') then
+        UseAltAnim := False;
+    end
+    else
+    begin
+      if BallSprite.SetAnimation('idle2') then
+        UseAltAnim := True;
+    end;
+    LastAnimSwitch := nowTick;
+  end;
+
+  { Move sprite }
   X := X + VX;
   Y := Y + VY;
 
   { Bounce against screen edges }
   w := SurfW;
   h := SurfH;
-  if (X < 0) or (X > w - 40) then
+  maxX := w - BallW;
+  maxY := h - BallH;
+  bounced := False;
+  if (X < 0) or (X > maxX) then
+  begin
     VX := -VX;
+    bounced := True;
+  end;
 
-  if (Y < 0) or (Y > h - 40) then
+  if (Y < 0) or (Y > maxY) then
+  begin
     VY := -VY;
+    bounced := True;
+  end;
+
+  if X < 0 then
+    X := 0
+  else if X > maxX then
+    X := maxX;
+
+  if Y < 0 then
+    Y := 0
+  else if Y > maxY then
+    Y := maxY;
+
+  if bounced and (BounceSound <> nil) then
+    SoundPlay(BounceSound);
 end;
 
 { ---------------- Rendering ---------------- }
@@ -258,20 +410,32 @@ var
   cx, cy : Integer;
   w, h   : Integer;
 begin
-  { Clear background }
-  R.Clear(0);  { black }
-
-  { Center crosshair }
+  { Background }
   w := R.Surface.Width;
   h := R.Surface.Height;
+  if GrassTex <> nil then
+    R.Tile(GrassTex.Raw, 0, 0, w, h)
+  else
+    R.Clear(0);
+
+  { Center crosshair }
   cx := w div 2;
   cy := h div 2;
   R.Line(cx - 20, cy, cx + 20, cy, 8);  { dark gray }
   R.Line(cx, cy - 20, cx, cy + 20, 8);
 
-  { Animated box }
-  R.FillRect(X, Y, 40, 40, 4);  { red }
-  R.Rect(X, Y, 40, 40, 15);     { white outline }
+  { Animated sprite }
+  if BallSprite <> nil then
+  begin
+    BallSprite.X := X;
+    BallSprite.Y := Y;
+    BallSprite.Draw(R);
+  end
+  else
+  begin
+    R.FillRect(X, Y, 40, 40, 4);  { red }
+    R.Rect(X, Y, 40, 40, 15);     { white outline }
+  end;
 
   { Decorative frame }
   R.Rect(10, 10, w - 20, h - 20, 7);

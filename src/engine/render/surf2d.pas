@@ -22,6 +22,7 @@ type
 
     procedure SetPixel(X, Y: Integer; Color: Byte);
     function  GetPixel(X, Y: Integer): Byte;
+    function  Raw: TRawSurface;
 
     property Width       : Integer read FWidth;
     property Height      : Integer read FHeight;
@@ -73,6 +74,14 @@ begin
   if (X < 0) or (X >= FWidth) then Exit(0);
   if (Y < 0) or (Y >= FHeight) then Exit(0);
   Result := FPixels[Y * FWidth + X];
+end;
+
+function TSurf2D.Raw: TRawSurface;
+begin
+  Result.Width := FWidth;
+  Result.Height := FHeight;
+  Result.Stride := FWidth;
+  Result.Pixels := FPixels;
 end;
 
 end.

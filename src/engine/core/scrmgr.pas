@@ -6,6 +6,7 @@ interface
 
 uses
   EngLog,
+  EngSound,
   Screen,
   InpState,
   Render;
@@ -83,6 +84,7 @@ end;
 
 procedure UpdateCurrentScreen(const Input: TInpState);
 begin
+  SoundUpdate;
   if Assigned(CurrentScreen) then
     CurrentScreen.Update(Input);
 end;

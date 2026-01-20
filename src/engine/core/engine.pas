@@ -15,6 +15,7 @@ uses
   EngPlat,
   EngInp,
   EngLog,
+  EngSound,
   EngState,
   ScrMgr,
   Render,
@@ -69,6 +70,8 @@ begin
 
   InputInit;
   LogMsg('InputInit complete');
+
+  SoundInit;
 
   { --------------------------------
     Text rendering pipeline
@@ -133,6 +136,8 @@ begin
   { 🔴 ONLY shut down the active backend }
   if Assigned(Basic2DBackend) then
     Basic2DBackend.Shutdown;
+
+  SoundShutdown;
 
   Surf2DInst.Free;
 
