@@ -1,0 +1,245 @@
+# Retrograde Engine Architecture
+
+This document is the deep technical reference for Retrograde's current and planned architecture. It is intended for Codex agents and maintainers.
+
+## Overview
+
+Retrograde is a small, explicit, retro-style engine with two active render pipelines (text and Basic2D) and a single screen-driven main loop. It targets DOS (GO32V2) and Linux, with platform differences isolated behind backends and input layers. The application sets a global render mode; the screen manager dispatches rendering through that mode for the duration of the run.
+
+## Line Index
+
+- Overview: 5
+- Repository map: 26
+- Entry points and lifecycle: 39
+- Engine state: 58
+- Logging: 70
+- Screen system: 75
+- Rendering system: 94
+- Input system: 153
+- Platform layer: 185
+- Application screens: 192
+- Runtime flow (current): 203
+- Known limitations: 219
+- Planned architecture: 226
+- Extension guidelines: 241
+
+## Repository map
+
+```
+src/
+  engine/
+    bin/          Entry points and test binaries
+    core/         Engine lifecycle, screens, screen manager
+    input/        Unified input state and platform backends
+    platform/     OS abstraction and platform identity
+    render/       Rendering interfaces, surfaces, renderers, backends
+  app/            Screens and application entry logic
+```
+
+## Entry points and lifecycle
+
+- `src/engine/bin/game.pas` is the current program entry. It calls `EngineRun(@AppMain)`.
+- `src/engine/core/engine.pas` orchestrates engine init, pipeline creation, and shutdown.
+- `src/engine/render/rendcfg.pas` holds the global Basic2D surface size; the app sets it before `EngineRun`.
+- The demo app sets `SetBasic2DSize(640, 480)` in `src/engine/bin/game.pas`.
+
+Current lifecycle in `EngineRun`:
+
+1. `PlatformInit` and `InputInit`.
+2. Create text surface/renderer/backend and register them with the screen manager.
+3. Create Basic2D surface/renderer and select a backend based on platform and availability.
+4. Run the app entry point (`AppMain`), which calls `SetRenderMode` before creating screens.
+5. Shutdown backends and free surfaces, then shutdown input and platform.
+
+Notes:
+- Both pipelines are constructed up front, even though only one is active at a time.
+- Backends are explicitly initialized by the screen manager when a screen becomes active.
+
+## Engine state
+
+- `src/engine/core/engstate.pas` provides a global hash-based state registry.
+- State is stored as named objects in a `TFPHashObjectList`.
+- String helpers store values like:
+  - `VIDEOMODE` (e.g., `320x200x8`)
+  - `VIDEOMODE_W`, `VIDEOMODE_H`, `VIDEOMODE_BPP`
+  - `SVGA_AVAILABLE` (1/0)
+  - `SVGA_ACTIVE` (1/0)
+  - `VBE_OK`, `VBE_VERSION`
+  - `VBE_MODE_0100`, `VBE_MODE_0101`
+
+## Logging
+
+- `src/engine/core/englog.pas` provides minimal runtime logging for DOS debugging.
+- Avoid logging during video mode transitions; excessive mode switches can corrupt log output.
+
+## Screen system
+
+### Base screen
+
+- `src/engine/core/screen.pas` defines `TScreen` with virtual hooks:
+  - `Enter`, `Leave`, `Update`
+  - `RenderText` and `RenderBasic2D`
+- Screens no longer choose a render mode; the app sets one global mode for the run.
+
+### Screen manager
+
+- `src/engine/core/scrmgr.pas` owns the active screen, renderer/backend references, and the global render mode.
+- `SetRenderMode` initializes the selected backend once at app startup.
+- `SetScreen` only manages screen lifetime (`Leave`/`Enter`) and does not touch video modes.
+- `RenderCurrentScreen` calls the render hook for the active global mode, then presents via that backend.
+
+Critical rule:
+- Video backends are initialized once per run and are not tied to screen transitions.
+
+## Rendering system
+
+### Interfaces and modes
+
+- `src/engine/render/render.pas` defines:
+  - `TRenderMode` (`rmText`, `rmBasic2D`)
+  - `ITextRender` and `IBasic2DRender`
+  - `IRenderBackend`
+  - `TSurfaceDesc`
+
+Screen-to-hardware flow:
+
+```
+Screen -> Renderer -> Surface -> Backend -> Hardware/OS
+```
+
+### Text pipeline
+
+- Surface: `src/engine/render/surftext.pas` (`TTextSurface`)
+  - 1-based coordinates for `SetCell` and `GetCell`
+  - Stores a grid of `(Char, Color)` cells
+- Renderer: `src/engine/render/rendtext.pas` (`TTextRenderer`)
+  - Thin wrapper that writes to `TTextSurface`
+- Backend: `src/engine/render/backtext.pas` (`TTextBackend`)
+  - DOS: CRT output
+  - Linux: ANSI escapes
+  - Responsible for cursor hide/show and screen clearing
+
+### Basic2D pipeline
+
+- Surface: `src/engine/render/surf2d.pas` (`TSurf2D`)
+  - 0-based pixel coordinates
+  - Linear 8-bit framebuffer (`PByte`)
+- Renderer: `src/engine/render/rend2d.pas` (`TBasic2DRenderer`)
+  - Implements pixels, lines, rects, fill rects
+- Backend: `src/engine/render/backvga.pas` (`TVGABackend`)
+  - DOS Mode 13h
+  - Copies the surface to VGA memory
+- Backend: `src/engine/render/backsvga.pas` (`TSVGABackend`)
+  - VBE mode 640x480x8 preferred, 640x400x8 fallback
+  - 2x upscale from 320x200 when using the default surface; scale=1 when the surface matches the mode
+  - VBE calls use a persistent DOS buffer (`global_dos_alloc`) via `EnsureVbeDosBuffer`
+  - `Registers` is zeroed before every BIOS interrupt
+- Backend: `src/engine/render/backsdl.pas` (`TSDLBackend`)
+  - SDL2 window + streaming texture
+  - Palette-expanded from the 8-bit surface
+- Palette: `src/engine/render/palette.pas`
+  - Shared VGA 256-color palette (6-bit DAC + ARGB conversion)
+
+Protected-mode VGA detail:
+- In GO32V2, VGA memory cannot be accessed via a normal pointer. `TVGABackend` uses an absolute segment mapping at `$A000:0000`.
+
+### Backend selection
+
+- DOS: Basic2D uses SVGA if available, otherwise VGA.
+- Linux: Basic2D uses the SDL backend.
+- If SVGA init fails at runtime, the backend falls back to VGA.
+- SDL backend + SDL keyboard input are compiled when `USE_SDL` is defined (see `compile.sh`).
+
+## Input system
+
+### Unified input state
+
+- `src/engine/input/inpstate.pas` defines `TInpState`:
+  - `AxisCount`, `ButtonCount`
+  - Fixed-size arrays for axes and buttons
+  - Engine button constants: `BTN_UP`, `BTN_DOWN`, `BTN_LEFT`, `BTN_RIGHT`, `BTN_ENTER`, `BTN_ESCAPE`
+
+### Engine input orchestration
+
+- `src/engine/input/enginp.pas` owns the single persistent `CurrentState`.
+- `InputPoll`:
+  1. Polls platform joystick backend (DOS or Linux).
+  2. Polls keyboard backend.
+  3. Maps keyboard keys to engine buttons without wiping other input state.
+
+### Keyboard input
+
+- `src/engine/input/inpkey.pas` provides per-frame key state.
+- DOS: uses CRT `KeyPressed` and `ReadKey`.
+- Linux: uses `src/engine/input/inpkeysdl.pas` when SDL is enabled, otherwise `src/engine/input/inpkeyli.pas`.
+
+### Joystick input
+
+- Linux: `src/engine/input/inplinux.pas`
+  - Reads `/dev/input/js0` in non-blocking mode
+  - Event-driven updates (axis values update only on driver events)
+- DOS: `src/engine/input/inpdos.pas`
+  - Gameport polling at `$201`
+  - Reads axes by timing charge decay
+
+## Platform layer
+
+- `src/engine/platform/engplat.pas` is minimal today:
+  - `PlatformInit`, `PlatformShutdown`, `PlatformName`
+  - Intended to host platform-wide setup (terminal/video modes, later)
+- `src/engine/platform/sdlcore.pas` centralizes SDL init/shutdown with ref-counting for input + rendering.
+
+## Application screens
+
+- `src/app/helloapp.pas` sets up the main loop and screen switching:
+  - Left/Right arrows cycle screens
+  - Uses edge-triggered input for switching
+- `src/app/scrcalib.pas` is a Basic2D calibration UI:
+  - Axis focus and calibration tracking in Basic2D
+  - Slider bars with focal markers for axis values
+- `src/app/scrdem2d.pas` demonstrates Basic2D rendering:
+  - Moving box, crosshair, frame, and animation line
+
+## Runtime flow (current)
+
+```
+AppMain loop
+  SetRenderMode(...)
+  SetScreen(...)
+  InputPoll
+  UpdateCurrentScreen(Input)
+  RenderCurrentScreen
+  Delay(20)
+```
+
+Notes:
+- Screen switching happens inside `AppMain` based on edge-triggered key input.
+- The screen manager handles backend init/shutdown per screen change.
+
+## Known limitations
+
+- VGA palette control is fixed to the shared VGA-256 palette (not yet configurable).
+- Vsync wait is not yet implemented (`$3DA` polling).
+- DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox or force VGA.
+- DOS build copies use 8.3 filenames; keep unit filenames short (e.g., `rendcfg.pas`).
+
+## Planned architecture
+
+Near-term:
+- Add vsync wait using `$3DA`.
+
+Mid-term:
+- Sprite blitting.
+- Tilemaps.
+- UI widgets.
+
+Long-term:
+- Software 3D or wireframe mode.
+- Higher-level game framework layer.
+- Resource management.
+
+## Extension guidelines
+
+- New screens should be backend-agnostic and declare `RenderMode` only.
+- New renderers should operate on surfaces; backends should be the only code touching hardware or OS-specific APIs.
+- If you add a new backend or render mode, update `README.md`, this file, and `handoff.md`.

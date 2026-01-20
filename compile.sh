@@ -10,6 +10,12 @@ echo "== Building engine binaries =="
 
 mkdir -p "$BUILD_DIR"
 
+SDL_FLAGS="-dUSE_SDL -k-lSDL2"
+SDL_PAS_DIR="${SDL_PAS_DIR:-$HOME/fp-units/sdl2/units}"
+if [ -d "$SDL_PAS_DIR" ]; then
+  SDL_FLAGS="$SDL_FLAGS -Fu$SDL_PAS_DIR -Fi$SDL_PAS_DIR"
+fi
+
 for file in "$ENGINE_BIN_DIR"/*.pas; do
   if [ -f "$file" ]; then
     echo "Compiling $file"
@@ -17,7 +23,9 @@ for file in "$ENGINE_BIN_DIR"/*.pas; do
     -Fu./src/engine/core \
     -Fu./src/engine/platform \
     -Fu./src/engine/input \
-    -Fu./src/app
+    -Fu./src/engine/render \
+    -Fu./src/app \
+    $SDL_FLAGS
   fi
 done
 

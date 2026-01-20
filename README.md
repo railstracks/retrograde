@@ -93,14 +93,15 @@ The project is organized into **engine code** and **application code**, with a c
 src/
 ├── engine/
 │   ├── bin/        # engine test binaries / tools
-│   ├── core/       # engine bootstrap and lifecycle
+│   ├── core/       # engine bootstrap, screen base, screen manager
 │   ├── input/      # unified input system
-│   └── platform/   # OS / environment abstraction
+│   ├── platform/   # OS / environment abstraction
+│   └── render/     # surfaces, renderers, backends
 │
 ├── app/            # game- or tool-specific screens
-│   ├── screen.pas
-│   ├── screenmgr.pas
-│   └── scrcalib.pas
+│   ├── helloapp.pas
+│   ├── scrcalib.pas
+│   └── scrdem2d.pas
 ```
 
 ### Core Engine (`src/engine/core`)
@@ -137,9 +138,9 @@ Important files:
 
 * `enginp.pas`
 
-  * owns the persistent input state
-  * polls platform backends
-  * snapshots state for screens
+* owns the persistent input state
+* polls platform backends
+* snapshots state for screens
 
 * `inplinux.pas`
 
@@ -150,19 +151,92 @@ Important files:
 
   * DOS gameport joystick polling
 
-* `inpkey.pas` / `inpkeyli.pas`
+* `inpkey.pas` / `inpkeyli.pas` / `inpkeysdl.pas`
 
   * non-blocking keyboard input
   * per-frame key state tracking
+  * SDL event-driven keyboard input when `USE_SDL` is enabled
 
 **Important constraint:**
 Linux joystick input is **event-based**, not continuous. Axis values only update when movement crosses driver thresholds. Retrograde preserves last-known values rather than fabricating updates.
 
 ---
 
+## Rendering Architecture
+
+Rendering is split into four layers to keep screens backend-agnostic and allow multiple pipelines:
+
+```
+Screen
+  -> Renderer (Text or Basic2D)
+  -> Surface (TextSurface or Surf2D)
+  -> Backend (Text, VGA/SVGA, SDL)
+  -> Hardware / OS
+```
+
+### Render modes
+
+Defined in `src/engine/render/render.pas`:
+
+```
+TRenderMode = (
+  rmText,     // character-based rendering
+  rmBasic2D   // pixel-based 2D rendering
+);
+```
+
+The application sets a single **global render mode** (text or Basic2D) via `SetRenderMode` before screens are created. The screen manager renders through that mode for the entire run and does not switch video backends during screen changes. The Basic2D surface size is configured up front via `SetBasic2DSize` in `RendCfg` (default 320x200; the demo app sets 640x480).
+
+### Text pipeline (complete)
+
+* Surface: `TTextSurface` (grid of characters + colors)
+* Renderer: `ITextRender` / `TTextRenderer`
+* Backend: `TTextBackend`
+  * DOS: CRT
+  * Linux: ANSI escape sequences
+
+### Basic2D pipeline (DOS + Linux)
+
+* Surface: `TSurf2D` (linear 8-bit framebuffer)
+* Renderer: `IBasic2DRender` / `TBasic2DRenderer`
+* Backend: `TVGABackend` (Mode 13h)
+* Backend: `TSVGABackend` (VBE 640x480 preferred, 640x400 fallback, 2x upscale from 320x200 with letterbox as needed)
+* Backend: `TSDLBackend` (SDL2 window + texture, palette-expanded from 8-bit surface)
+
+Important DOS detail: GO32V2 protected mode cannot address VGA memory with a normal pointer. The VGA backend uses an absolute segment mapping at `$A000:0000` to write the framebuffer.
+
+### Backend ownership rule
+
+Only the selected backend may own the video mode. Backends are initialized once (when the app sets the global render mode) and shut down only at engine shutdown. Screen transitions do not change video modes, which avoids mode conflicts, flicker, and black screens.
+
+### Backend selection
+
+* DOS: `Basic2D` uses SVGA if available, otherwise VGA.
+* Linux: `Basic2D` uses SDL.
+* If SVGA is available but fails to initialize, the engine falls back to VGA.
+
+Linux builds expect SDL2; `compile.sh` defines `USE_SDL` and links `-lSDL2`. If FPC cannot find the `sdl2` unit, set `SDL_PAS_DIR` to the directory containing `sdl2.pas` and its `.inc` files (for example `~/fp-units/sdl2/units`).
+
+---
+
+## Engine State Registry
+
+The engine provides a small hash-based state registry for runtime values shared across screens and systems.
+
+* Unit: `src/engine/core/engstate.pas`
+* Example keys:
+  * `VIDEOMODE` (e.g. `320x200x8`)
+  * `VIDEOMODE_W`, `VIDEOMODE_H`, `VIDEOMODE_BPP`
+  * `SVGA_AVAILABLE` (1/0)
+  * `SVGA_ACTIVE` (1/0)
+  * `VBE_OK` (1/0), `VBE_VERSION` (e.g. `2.0`)
+  * `VBE_MODE_0100`, `VBE_MODE_0101` (1/0)
+
+---
+
 ## Screen System (`src/app`)
 
-### `screen.pas`
+### `screen.pas` (engine core)
 
 Defines the base `TScreen` class:
 
@@ -187,9 +261,21 @@ Screens:
 
 The joystick calibration screen is both a tool and a reference implementation:
 
-* demonstrates axis discovery
+* runs in Basic2D mode
+* draws slider bars with focal points for axis values
 * handles Linux/DOS input differences correctly
-* shows how to build interactive UI without blocking
+
+### 2D Demo Screen (`scrdem2d.pas`)
+
+* Render mode: `rmBasic2D`
+* Demonstrates pixels, lines, rects, fill rects, and animation
+
+### Screen switching (`helloapp.pas`)
+
+* Left/Right arrows cycle between screens
+* Screens are created by ID
+* App sets `rmBasic2D` as the global render mode at startup
+* Demonstrates screen switching within a single render pipeline
 
 ---
 
@@ -224,11 +310,22 @@ The engine architecture accounts for this; game logic should not attempt to “f
 
 * Engine bootstrap and lifecycle
 * Screen-based UI system
+* Global render mode selection at app start
+* Runtime screen switching
 * Cross-platform input abstraction
 * Linux joystick support via `/dev/input/js*`
 * DOS joystick support via gameport emulation
 * Keyboard input with non-blocking polling
-* Axis calibration tooling
+* Axis calibration tooling (Basic2D slider UI)
+* Text rendering pipeline (DOS + Linux)
+* Basic2D rendering pipeline (DOS VGA/SVGA + Linux SDL)
+* Configurable Basic2D surface size (`SetBasic2DSize` in `RendCfg`)
+* 2D demo screen
+
+### Known limitation
+
+* DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox for SVGA or force VGA.
+* DOS build uses 8.3 filenames when copying sources; keep unit filenames short (e.g., `RendCfg`).
 
 ---
 
@@ -241,6 +338,14 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Low-level 2D raster graphics
 * Isometric tile rendering
 * Survival / simulation gameplay framework
+* VGA palette control
+* VGA vsync wait (`$3DA`)
+* Sprite blitting
+* Tilemaps
+* UI widgets
+* Software 3D / wireframe mode
+* Game framework layer
+* Resource management
 
 ---
 

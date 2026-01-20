@@ -5,11 +5,14 @@ unit Screen;
 interface
 
 uses
-  InpState;
+  InpState,
+  Render;
 
 type
   TScreen = class
   public
+    constructor Create; virtual;
+
     { Called once when the screen becomes active }
     procedure Enter; virtual;
 
@@ -19,11 +22,17 @@ type
     { Called every frame; handle input and update state }
     procedure Update(const Input: TInpState); virtual;
 
-    { Called every frame; draw the screen }
-    procedure Render; virtual;
+    { Render entry points (engine will call the appropriate one) }
+    procedure RenderText(const R: ITextRender); virtual;
+    procedure RenderBasic2D(const R: IBasic2DRender); virtual;
   end;
 
 implementation
+
+constructor TScreen.Create;
+begin
+  inherited Create;
+end;
 
 procedure TScreen.Enter;
 begin
@@ -40,7 +49,12 @@ begin
   { Default: do nothing }
 end;
 
-procedure TScreen.Render;
+procedure TScreen.RenderText(const R: ITextRender);
+begin
+  { Default: do nothing }
+end;
+
+procedure TScreen.RenderBasic2D(const R: IBasic2DRender);
 begin
   { Default: do nothing }
 end;

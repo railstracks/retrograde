@@ -16,8 +16,13 @@ implementation
 uses
   Crt;
 {$ELSE}
+  {$IFDEF USE_SDL}
+uses
+  InpKeySDL;
+  {$ELSE}
 uses
   InpKeyLi;
+  {$ENDIF}
 {$ENDIF}
 
 const
@@ -31,14 +36,22 @@ begin
   FillChar(KeyState, SizeOf(KeyState), 0);
 
 {$IFNDEF GO32V2}
+  {$IFDEF USE_SDL}
+  InpKeySDL.Init;
+  {$ELSE}
   InpKeyLi.Init;
+  {$ENDIF}
 {$ENDIF}
 end;
 
 procedure KeyShutdown;
 begin
 {$IFNDEF GO32V2}
+  {$IFDEF USE_SDL}
+  InpKeySDL.Shutdown;
+  {$ELSE}
   InpKeyLi.Shutdown;
+  {$ENDIF}
 {$ENDIF}
 end;
 
@@ -56,12 +69,21 @@ begin
     KeyState[Ord(ch)] := True;
   end;
 {$ELSE}
+  {$IFDEF USE_SDL}
+  InpKeySDL.Poll;
+  while InpKeySDL.KeyPressed do
+  begin
+    ch := InpKeySDL.ReadKey;
+    KeyState[Ord(ch)] := True;
+  end;
+  {$ELSE}
   InpKeyLi.Poll;
   while InpKeyLi.KeyPressed do
   begin
     ch := InpKeyLi.ReadKey;
     KeyState[Ord(ch)] := True;
   end;
+  {$ENDIF}
 {$ENDIF}
 end;
 

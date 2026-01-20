@@ -1,26 +1,37 @@
 @echo off
 
-REM ==============================
-REM  Pure DOS build script
-REM ==============================
+echo Preparing build source...
 
-SET FPC=C:\PP\BIN\GO32V2\fpc
-SET BUILD_DIR=built
+IF NOT EXIST buildsrc mkdir buildsrc
 
-echo == Building engine binaries ==
+REM --- Engine: bin ---
+copy src\engine\bin\*.pas buildsrc >NUL
 
-IF NOT EXIST %BUILD_DIR% mkdir %BUILD_DIR%
+REM --- Engine: core ---
+copy src\engine\core\*.pas buildsrc >NUL
 
-FOR %%F IN (src\engine\bin\*.pas) DO CALL buildone.bat %%F %BUILD_DIR%
+REM --- Engine: input ---
+copy src\engine\input\*.pas buildsrc >NUL
 
+REM --- Engine: platform ---
+copy src\engine\platform\*.pas buildsrc >NUL
+
+REM --- Engine: render ---
+copy src\engine\render\*.pas buildsrc >NUL
+
+REM --- App ---
+copy src\app\*.pas buildsrc >NUL
+
+IF NOT EXIST buildsrc\game.pas GOTO BUILD_ERROR
+
+echo Building...
+
+IF NOT EXIST built mkdir built
+
+CALL buildone.bat buildsrc\game.pas built
 IF ERRORLEVEL 1 GOTO BUILD_ERROR
 
-echo == Copying assets ==
-
-IF EXIST %BUILD_DIR%\assets rmdir /S /Q %BUILD_DIR%\assets
-xcopy assets %BUILD_DIR%\assets /E /I /Y >NUL
-
-echo == Build complete ==
+echo Build complete.
 GOTO END
 
 :BUILD_ERROR
