@@ -7,13 +7,25 @@ interface
 uses
   Render;
 
+type
+  TBasic2DVideoMode = (
+    vmAuto,
+    vmSVGA,
+    vmVGA,
+    vmEGA,
+    vmCGA
+  );
+
 procedure SetBasic2DSize(AWidth, AHeight: Integer);
 function GetBasic2DSize: TSurfaceDesc;
+procedure SetBasic2DVideoMode(Mode: TBasic2DVideoMode);
+function GetBasic2DVideoMode: TBasic2DVideoMode;
 
 implementation
 
 var
   Basic2DSize : TSurfaceDesc;
+  Basic2DVideoMode : TBasic2DVideoMode;
 
 procedure SetBasic2DSize(AWidth, AHeight: Integer);
 begin
@@ -28,8 +40,19 @@ begin
   Result := Basic2DSize;
 end;
 
+procedure SetBasic2DVideoMode(Mode: TBasic2DVideoMode);
+begin
+  Basic2DVideoMode := Mode;
+end;
+
+function GetBasic2DVideoMode: TBasic2DVideoMode;
+begin
+  Result := Basic2DVideoMode;
+end;
+
 initialization
   Basic2DSize.Width := 320;
   Basic2DSize.Height := 200;
+  Basic2DVideoMode := vmAuto;
 
 end.

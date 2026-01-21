@@ -14,15 +14,15 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 - Engine state: 59
 - Logging: 71
 - Sound system: 76
-- Screen system: 89
-- Rendering system: 108
-- Input system: 173
-- Platform layer: 205
-- Application screens: 212
-- Runtime flow (current): 223
-- Known limitations: 239
-- Planned architecture: 246
-- Extension guidelines: 260
+- Screen system: 94
+- Rendering system: 113
+- Input system: 182
+- Platform layer: 214
+- Application screens: 221
+- Runtime flow (current): 232
+- Known limitations: 248
+- Planned architecture: 255
+- Extension guidelines: 269
 
 ## Repository map
 
@@ -75,16 +75,21 @@ Notes:
 
 ## Sound system
 
-- `src/engine/core/engsound.pas` provides a minimal WAV playback API.
-- `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode.
-- Linux uses SDL2 audio (WAV loaded via `SDL_LoadWAV`, queued to an audio device); PC speaker mode is a no-op.
+- `src/engine/core/engsound.pas` is the facade; it exports `TSound`/`TSoundMode` and routes calls to the active backend.
+- Shared types live in `src/engine/core/engsndty.pas`.
+- SDL backend: `src/engine/core/engsndsd.pas` (Linux), using `SDL_LoadWAV` and queued playback.
+- DOS backends: `src/engine/core/engsndsb.pas` (Sound Blaster mixer) with thin wrappers:
+  - `src/engine/core/engsnd16.pas` for SB16.
+  - `src/engine/core/engsnds8.pas` for SB8.
+  - `src/engine/core/engsndpc.pas` for PC speaker (stub).
+- `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode. `smAuto` on DOS attempts SB16 → SB8 → PC speaker.
 - DOS uses a software mixer at 22.05 kHz, mono:
   - SB8 uses 8-bit auto-init DMA (`D` channel).
   - SB16 uses 16-bit auto-init DMA (`H` channel) with signed 16-bit samples.
   - PC speaker mode is stubbed.
 - DOS sound reads `BLASTER` (defaults `A220 I7 D1`).
 - `SoundUpdate` tracks IRQ stalls and can restart DMA if IRQs stop advancing; this avoids silent playback after bursts.
-- Debug toggles in `engsound.pas` (`SOUND_DEBUG_DMA`, `SOUND_DEBUG_AUDIO`, `SOUND_DEBUG_TEST_TONE`) are for diagnostics only; keep them off in normal runs and never log from the IRQ handler.
+- Debug toggles live in `engsndsb.pas` (`SOUND_DEBUG_DMA`, `SOUND_DEBUG_AUDIO`, `SOUND_DEBUG_TEST_TONE`) and should remain off in normal runs; never log from the IRQ handler.
 
 ## Screen system
 
@@ -115,6 +120,10 @@ Critical rule:
   - `IRenderBackend`
   - `TSurfaceDesc`
   - `TRawSurface` for lightweight blitting
+- `src/engine/render/rendcfg.pas` configures Basic2D:
+  - `SetBasic2DSize` for surface dimensions.
+  - `SetBasic2DVideoMode` for DOS mode selection (`vmAuto`, `vmSVGA`, `vmVGA`, `vmEGA`, `vmCGA`).
+  - EGA/CGA backends are not implemented yet; these currently map to VGA.
 
 Screen-to-hardware flow:
 

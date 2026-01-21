@@ -46,6 +46,7 @@ var
   Basic2DRender  : IBasic2DRender;
   Basic2DBackend : IRenderBackend;
   Basic2DDesc    : TSurfaceDesc;
+  Basic2DMode    : TBasic2DVideoMode;
 
 {$IFDEF GO32V2}
   VGABackend     : IRenderBackend;
@@ -91,27 +92,60 @@ begin
   Basic2DDesc  := GetBasic2DSize;
   Surf2DInst   := TSurf2D.Create(Basic2DDesc.Width, Basic2DDesc.Height);
   Basic2DRender := TBasic2DRenderer.Create(Surf2DInst);
+  Basic2DMode  := GetBasic2DVideoMode;
 
 {$IFDEF GO32V2}
-  VGABackend  := TVGABackend.Create(Surf2DInst);
-  SVGABackend := TSVGABackend.Create(Surf2DInst);
-
-  if SVGAAvailable then
-  begin
-    LogMsg('SVGAAvailable returned TRUE');
-    StateSetString('SVGA_AVAILABLE', '1');
-
-    { 🔴 AutoBackend OWNS the backends }
-    Basic2DBackend := TAutoBackend.Create(
-      SVGABackend,
-      VGABackend,
-      'SVGA_ACTIVE',
-      '1'
-    );
-  end
+  case Basic2DMode of
+    vmSVGA:
+      begin
+        SVGABackend := TSVGABackend.Create(Surf2DInst);
+        if SVGAAvailable then
+        begin
+          LogMsg('SVGAAvailable returned TRUE');
+          StateSetString('SVGA_AVAILABLE', '1');
+          Basic2DBackend := SVGABackend;
+        end
+        else
+        begin
+          LogMsg('SVGAAvailable returned FALSE, falling back to VGA');
+          StateSetString('SVGA_AVAILABLE', '0');
+          VGABackend := TVGABackend.Create(Surf2DInst);
+          Basic2DBackend := VGABackend;
+        end;
+      end;
+    vmVGA:
+      begin
+        VGABackend := TVGABackend.Create(Surf2DInst);
+        Basic2DBackend := VGABackend;
+      end;
+    vmEGA, vmCGA:
+      begin
+        LogMsg('Basic2D: requested mode not implemented, using VGA');
+        VGABackend := TVGABackend.Create(Surf2DInst);
+        Basic2DBackend := VGABackend;
+      end;
   else
-  begin
-    Basic2DBackend := VGABackend;
+    VGABackend  := TVGABackend.Create(Surf2DInst);
+    SVGABackend := TSVGABackend.Create(Surf2DInst);
+
+    if SVGAAvailable then
+    begin
+      LogMsg('SVGAAvailable returned TRUE');
+      StateSetString('SVGA_AVAILABLE', '1');
+
+      { 🔴 AutoBackend OWNS the backends }
+      Basic2DBackend := TAutoBackend.Create(
+        SVGABackend,
+        VGABackend,
+        'SVGA_ACTIVE',
+        '1'
+      );
+    end
+    else
+    begin
+      StateSetString('SVGA_AVAILABLE', '0');
+      Basic2DBackend := VGABackend;
+    end;
   end;
 {$ELSE}
   SDLBackend := TSDLBackend.Create(Surf2DInst);

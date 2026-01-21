@@ -15,7 +15,8 @@ uses
   PCX,
   SysUtils,
   EngLog,
-  EngSound;
+  EngSound,
+  EngSndTy;
 
 type
   TDemo2DScreen = class(TScreen)
@@ -306,7 +307,7 @@ begin
   LastTick := GetTickCount64;
   LastAnimSwitch := LastTick;
 
-  if SoundGetMode = smSB16 then
+  if SoundGetMode = EngSndTy.smSB16 then
     ballPath := AssetPath('assets' + PathDelim + 'wav' + PathDelim + 'bounce2.wav')
   else
     ballPath := AssetPath('assets' + PathDelim + 'wav' + PathDelim + 'bounce.wav');

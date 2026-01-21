@@ -321,6 +321,7 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Text rendering pipeline (DOS + Linux)
 * Basic2D rendering pipeline (DOS VGA/SVGA + Linux SDL)
 * Configurable Basic2D surface size (`SetBasic2DSize` in `RendCfg`)
+* Configurable DOS Basic2D video mode (`SetBasic2DVideoMode` in `RendCfg`)
 * 2D demo screen
 * PCX texture loading (8-bit, palette-mapped to VGA 256)
 * Sprite blitting with optional transparent keying
@@ -334,6 +335,7 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox for SVGA or force VGA.
 * DOS build uses 8.3 filenames when copying sources; keep unit filenames short (e.g., `RendCfg`).
 * DOS audio uses Sound Blaster at 22.05 kHz and requires a valid `BLASTER` env (or defaults to `A220 I7 D1`). SB16 16-bit mode uses `H` DMA (default `5`); PC speaker mode is a stub.
+* EGA/CGA Basic2D modes are not implemented yet; they currently map to VGA when selected.
 
 ---
 
