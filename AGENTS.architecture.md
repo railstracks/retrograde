@@ -10,39 +10,41 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 
 - Overview: 5
 - Repository map: 27
-- Entry points and lifecycle: 40
-- Engine state: 59
-- Logging: 71
-- Sound system: 76
-- Screen system: 94
-- Rendering system: 113
-- Input system: 182
-- Platform layer: 214
-- Application screens: 221
-- Runtime flow (current): 232
-- Known limitations: 248
-- Planned architecture: 255
-- Extension guidelines: 269
+- Entry points and lifecycle: 41
+- Engine state: 61
+- Logging: 73
+- Sound system: 78
+- Screen system: 96
+- Rendering system: 115
+- Input system: 190
+- Platform layer: 222
+- Application screens: 229
+- Runtime flow (current): 242
+- Known limitations: 258
+- Planned architecture: 265
+- Extension guidelines: 279
 
 ## Repository map
 
 ```
 src/
+  app/
+    bin/          Application entry points / binaries
+    *.pas         Screens and application logic
   engine/
-    bin/          Entry points and test binaries
     core/         Engine lifecycle, screens, screen manager
     input/        Unified input state and platform backends
     platform/     OS abstraction and platform identity
     render/       Rendering interfaces, surfaces, renderers, backends
-  app/            Screens and application entry logic
 ```
 
 ## Entry points and lifecycle
 
-- `src/engine/bin/game.pas` is the current program entry. It calls `EngineRun(@AppMain)`.
+- `src/app/bin/game.pas` is the main 2D demo entry. It calls `EngineRun(@AppMain)`.
+- `src/app/bin/wire3d.pas` is the wireframe spike entry. It calls `EngineRun(@AppWire)`.
 - `src/engine/core/engine.pas` orchestrates engine init, pipeline creation, and shutdown.
 - `src/engine/render/rendcfg.pas` holds the global Basic2D surface size; the app sets it before `EngineRun`.
-- The demo app sets `SetBasic2DSize(640, 480)` in `src/engine/bin/game.pas`.
+- The demo app sets `SetBasic2DSize(640, 480)` in `src/app/bin/game.pas`.
 
 Current lifecycle in `EngineRun`:
 
@@ -168,6 +170,12 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/render/tex2d.pas` (`TTexture2D`)
   - `src/engine/render/pcx.pas` (8-bit PCX loader, palette-mapped to VGA 256)
   - `src/engine/render/sprite2d.pas` (`TSprite2D` with optional transparent keying and named animations)
+- Experimental wireframe spike (not yet integrated into the main render mode):
+  - `src/engine/core/math3d.pas` (fixed-point Vec3/Mat3/Mat4 helpers)
+  - `src/engine/core/world3d.pas` + `src/engine/core/wiremesh.pas`
+  - `src/engine/core/cam3d.pas` + `src/engine/core/wirebat.pas`
+  - `src/engine/render/rendw3d.pas` (line renderer using Basic2D)
+  - `src/app/scrwire.pas` + `src/app/wireapp.pas`
 
 Protected-mode VGA detail:
 - In GO32V2, VGA memory cannot be accessed via a normal pointer. `TVGABackend` uses an absolute segment mapping at `$A000:0000`.
@@ -223,11 +231,13 @@ Protected-mode VGA detail:
 - `src/app/helloapp.pas` sets up the main loop and screen switching:
   - Left/Right arrows cycle screens
   - Uses edge-triggered input for switching
+- `src/app/wireapp.pas` runs the wireframe spike binary with a single screen.
 - `src/app/scrcalib.pas` is a Basic2D calibration UI:
   - Axis focus and calibration tracking in Basic2D
   - Slider bars with focal markers for axis values
 - `src/app/scrdem2d.pas` demonstrates Basic2D rendering:
   - Tileable PCX background, sprite blit, crosshair, and overlay
+- `src/app/scrwire.pas` demonstrates the wireframe spike (camera + line batch + Basic2D line draw).
 
 ## Runtime flow (current)
 
@@ -262,7 +272,7 @@ Mid-term:
 - UI widgets.
 
 Long-term:
-- Software 3D or wireframe mode.
+- Full software 3D / wireframe mode.
 - Higher-level game framework layer.
 - Resource management.
 

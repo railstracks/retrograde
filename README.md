@@ -91,17 +91,19 @@ The project is organized into **engine code** and **application code**, with a c
 
 ```
 src/
+├── app/
+│   ├── bin/        # app entry points / binaries
+│   ├── helloapp.pas
+│   ├── wireapp.pas
+│   ├── scrcalib.pas
+│   ├── scrdem2d.pas
+│   └── scrwire.pas
+│
 ├── engine/
-│   ├── bin/        # engine test binaries / tools
 │   ├── core/       # engine bootstrap, screen base, screen manager
 │   ├── input/      # unified input system
 │   ├── platform/   # OS / environment abstraction
 │   └── render/     # surfaces, renderers, backends
-│
-├── app/            # game- or tool-specific screens
-│   ├── helloapp.pas
-│   ├── scrcalib.pas
-│   └── scrdem2d.pas
 ```
 
 ### Core Engine (`src/engine/core`)
@@ -329,6 +331,7 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Tileable background rendering (Basic2D)
 * WAV sound playback (SDL audio + DOS Sound Blaster)
 * Sound mode selection (`SoundSetMode`) for SB16 16-bit or SB 8-bit output (auto-init DMA with IRQ stall watchdog on DOS)
+* Experimental wireframe spike (math/world/camera scaffolding + `wire3d` app binary)
 
 ### Known limitation
 
@@ -352,7 +355,7 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * VGA vsync wait (`$3DA`)
 * Tilemaps
 * UI widgets
-* Software 3D / wireframe mode
+* Software 3D / wireframe mode (full pipeline)
 * Game framework layer
 * Resource management
 

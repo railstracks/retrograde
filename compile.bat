@@ -5,7 +5,7 @@ echo Preparing build source...
 IF NOT EXIST buildsrc mkdir buildsrc
 
 REM --- Engine: bin ---
-copy src\engine\bin\*.pas buildsrc >NUL
+copy src\app\bin\*.pas buildsrc >NUL
 
 REM --- Engine: core ---
 copy src\engine\core\*.pas buildsrc >NUL
@@ -23,12 +23,14 @@ REM --- App ---
 copy src\app\*.pas buildsrc >NUL
 
 IF NOT EXIST buildsrc\game.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\wire3d.pas GOTO BUILD_ERROR
 
 echo Building...
 
 IF NOT EXIST built mkdir built
 
 CALL buildone.bat buildsrc\game.pas built
+CALL buildone.bat buildsrc\wire3d.pas built
 IF ERRORLEVEL 1 GOTO BUILD_ERROR
 
 echo Build complete.

@@ -2,7 +2,7 @@
 
 set -e
 
-ENGINE_BIN_DIR="./src/engine/bin"
+ENGINE_BIN_DIR="./src/app/bin"
 BUILD_DIR="./built"
 ASSETS_DIR="./assets"
 
