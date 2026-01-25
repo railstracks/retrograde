@@ -85,6 +85,15 @@ This keeps UI, gameplay, and tools structurally consistent.
 
 ---
 
+## Documentation
+
+* `tutorials.md` — index of engine tutorials and examples
+* `tutorials/` — tutorial content files
+* `demos.md` — index of runnable demos and screens
+* `demos/` — demo and screen documentation
+
+---
+
 ## Engine Architecture Overview
 
 The project is organized into **engine code** and **application code**, with a clear separation between reusable systems and game-specific logic.
@@ -93,11 +102,14 @@ The project is organized into **engine code** and **application code**, with a c
 src/
 ├── app/
 │   ├── bin/        # app entry points / binaries
-│   ├── helloapp.pas
+│   ├── svgaapp.pas
+│   ├── vgaapp.pas
 │   ├── wireapp.pas
-│   ├── scrcalib.pas
-│   ├── scrdem2d.pas
-│   └── scrwire.pas
+│   ├── screens/
+│   │   ├── scrcalib.pas
+│   │   ├── scrdem2d.pas
+│   │   └── scrwire.pas
+│   └── actors/     # actor definitions (future)
 │
 ├── engine/
 │   ├── core/       # engine bootstrap, screen base, screen manager
@@ -203,6 +215,8 @@ The application sets a single **global render mode** (text or Basic2D) via `SetR
 * Renderer: `IBasic2DRender` / `TBasic2DRenderer`
 * Backend: `TVGABackend` (Mode 13h)
 * Backend: `TSVGABackend` (VBE 640x480 preferred, 640x400 fallback, 2x upscale from 320x200 with letterbox as needed)
+* Backend: `TCGABackend` (Mode 04h, 320x200x2, 4-color palette)
+* Backend: `TEGABackend` (Mode 0Dh, 320x200x4, 16-color palette)
 * Backend: `TSDLBackend` (SDL2 window + texture, palette-expanded from 8-bit surface)
 * Textures/Sprites: `TTexture2D` + `TSprite2D`, loaded via `pcx.pas` and drawn with renderer blit/tile helpers
 
@@ -215,6 +229,8 @@ Only the selected backend may own the video mode. Backends are initialized once 
 ### Backend selection
 
 * DOS: `Basic2D` uses SVGA if available, otherwise VGA.
+* DOS: `vmCGA` forces CGA (Mode 04h, 4-color).
+* DOS: `vmEGA` forces EGA (Mode 0Dh, 16-color).
 * Linux: `Basic2D` uses SDL.
 * If SVGA is available but fails to initialize, the engine falls back to VGA.
 
@@ -273,7 +289,7 @@ The joystick calibration screen is both a tool and a reference implementation:
 * Render mode: `rmBasic2D`
 * Demonstrates pixels, lines, rects, fill rects, tiling, and sprite blits
 
-### Screen switching (`helloapp.pas`)
+### Screen switching (`svgaapp.pas`)
 
 * Left/Right arrows cycle between screens
 * Screens are created by ID
@@ -322,6 +338,10 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Axis calibration tooling (Basic2D slider UI)
 * Text rendering pipeline (DOS + Linux)
 * Basic2D rendering pipeline (DOS VGA/SVGA + Linux SDL)
+* VGA Basic2D backend (Mode 13h, 256-color) with `vga2d` test app
+* SVGA Basic2D demo (`svga2d`) with calibration + screen switching
+* CGA Basic2D backend (Mode 04h, 4-color) with `cga2d` test app
+* EGA Basic2D backend (Mode 0Dh, 16-color) with `ega2d` test app
 * Configurable Basic2D surface size (`SetBasic2DSize` in `RendCfg`)
 * Configurable DOS Basic2D video mode (`SetBasic2DVideoMode` in `RendCfg`)
 * 2D demo screen
@@ -331,14 +351,16 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Tileable background rendering (Basic2D)
 * WAV sound playback (SDL audio + DOS Sound Blaster)
 * Sound mode selection (`SoundSetMode`) for SB16 16-bit or SB 8-bit output (auto-init DMA with IRQ stall watchdog on DOS)
-* Experimental wireframe spike (math/world/camera scaffolding + `wire3d` app binary)
+* Software wireframe 3D pipeline (triangle mesh + edge adjacency culling)
+* Wireframe demo app (`wire3d`) with camera orbit and line batching
+* DOS-optimized line rasterizer with octant batching (wireframe)
 
 ### Known limitation
 
 * DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox for SVGA or force VGA.
 * DOS build uses 8.3 filenames when copying sources; keep unit filenames short (e.g., `RendCfg`).
 * DOS audio uses Sound Blaster at 22.05 kHz and requires a valid `BLASTER` env (or defaults to `A220 I7 D1`). SB16 16-bit mode uses `H` DMA (default `5`); PC speaker mode is a stub.
-* EGA/CGA Basic2D modes are not implemented yet; they currently map to VGA when selected.
+* EGA Basic2D mode is implemented (Mode 0Dh, 16-color). CGA is implemented (Mode 04h, 4-color).
 
 ---
 

@@ -25,6 +25,8 @@ for file in "$ENGINE_BIN_DIR"/*.pas; do
     -Fu./src/engine/input \
     -Fu./src/engine/render \
     -Fu./src/app \
+    -Fu./src/app/screens \
+    -Fu./src/app/actors \
     $SDL_FLAGS
   fi
 done

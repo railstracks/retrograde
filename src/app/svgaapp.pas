@@ -1,15 +1,16 @@
-unit HelloApp;
+unit SvgaApp;
 
 {$MODE OBJFPC}
 
 interface
 
-procedure AppMain;
+procedure AppSVGA;
 
 implementation
 
 uses
   Crt,
+  AppFrame,
   EngInp,
   InpState,
   Render,
@@ -37,12 +38,13 @@ begin
   end;
 end;
 
-procedure AppMain;
+procedure AppSVGA;
 var
   Input        : TInpState;
   CurrentID    : TScreenID;
   PrevLeft     : Boolean;
   PrevRight    : Boolean;
+  frameStart   : QWord;
 begin
   { Global render mode for this app }
   SetRenderMode(rmBasic2D);
@@ -56,6 +58,7 @@ begin
 
   { Main loop }
   repeat
+    FrameLimiterStart(frameStart);
     InputPoll(Input);
 
     { -------- Screen switching (edge-triggered) -------- }
@@ -88,7 +91,7 @@ begin
     UpdateCurrentScreen(Input);
     RenderCurrentScreen;
 
-    Delay(20);
+    FrameLimiterEnd(frameStart);
 
     { -------- Global exit -------- }
 

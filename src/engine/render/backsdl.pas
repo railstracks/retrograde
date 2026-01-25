@@ -94,15 +94,15 @@ begin
     Exit;
   end;
 
-  FRenderer := SDL_CreateRenderer(
-    FWindow,
-    -1,
-    SDL_RENDERER_ACCELERATED or SDL_RENDERER_PRESENTVSYNC
-  );
+  FRenderer := SDL_CreateRenderer(FWindow, -1, SDL_RENDERER_SOFTWARE);
   if FRenderer = nil then
     FRenderer := SDL_CreateRenderer(FWindow, -1, SDL_RENDERER_ACCELERATED);
   if FRenderer = nil then
-    FRenderer := SDL_CreateRenderer(FWindow, -1, SDL_RENDERER_SOFTWARE);
+    FRenderer := SDL_CreateRenderer(
+      FWindow,
+      -1,
+      SDL_RENDERER_ACCELERATED or SDL_RENDERER_PRESENTVSYNC
+    );
 
   if FRenderer = nil then
   begin

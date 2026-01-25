@@ -1,4 +1,4 @@
-unit Math3D;
+unit S3DCore;
 
 {$MODE OBJFPC}
 
@@ -17,6 +17,19 @@ type
   TMat3 = array[0..2, 0..2] of TFixed;
   TMat4 = array[0..3, 0..3] of TFixed;
 
+  TWRect = record
+    X, Y, W, H: Integer;
+  end;
+
+  TCamera3D = class
+  public
+    Pos      : TVec3;
+    Rot      : TVec3;
+    Viewport : TWRect;
+    Fov      : TFixed;
+    constructor Create;
+  end;
+
 const
   FP_SHIFT = 16;
   FP_ONE   = 1 shl FP_SHIFT;
@@ -27,6 +40,7 @@ function FixedToInt(V: TFixed): LongInt; inline;
 function FixedMul(A, B: TFixed): TFixed; inline;
 function FixedDiv(A, B: TFixed): TFixed; inline;
 
+function S3DRect(X, Y, W, H: Integer): TWRect;
 function Vec3(X, Y, Z: TFixed): TVec3; inline;
 function Vec3Add(const A, B: TVec3): TVec3; inline;
 function Vec3Sub(const A, B: TVec3): TVec3; inline;
@@ -37,7 +51,12 @@ function Vec3Cross(const A, B: TVec3): TVec3;
 function Mat3Identity: TMat3;
 function Mat4Identity: TMat4;
 function Mat3MulVec3(const M: TMat3; const V: TVec3): TVec3;
+function Mat3RotateX(Angle: TFixed): TMat3;
 function Mat3RotateY(Angle: TFixed): TMat3;
+function Mat3RotateZ(Angle: TFixed): TMat3;
+procedure CameraLookAt(var Cam: TCamera3D; const Target: TVec3);
+function WorldToCamera(const Cam: TCamera3D; const P: TVec3): TVec3;
+function ProjectPoint(const Cam: TCamera3D; const P: TVec3; out SX, SY: Integer): Boolean;
 
 implementation
 
@@ -53,7 +72,7 @@ end;
 
 function FixedToInt(V: TFixed): LongInt; inline;
 begin
-  Result := V shr FP_SHIFT;
+  Result := V div FP_ONE;
 end;
 
 function FixedMul(A, B: TFixed): TFixed; inline;
@@ -66,6 +85,22 @@ begin
   if B = 0 then
     Exit(0);
   Result := (Int64(A) shl FP_SHIFT) div B;
+end;
+
+constructor TCamera3D.Create;
+begin
+  Pos := Vec3(0, 0, 0);
+  Rot := Vec3(0, 0, 0);
+  Viewport := S3DRect(0, 0, 0, 0);
+  Fov := 0;
+end;
+
+function S3DRect(X, Y, W, H: Integer): TWRect;
+begin
+  Result.X := X;
+  Result.Y := Y;
+  Result.W := W;
+  Result.H := H;
 end;
 
 function Vec3(X, Y, Z: TFixed): TVec3; inline;
@@ -139,6 +174,22 @@ begin
   Result.Z := FixedMul(M[2, 0], V.X) + FixedMul(M[2, 1], V.Y) + FixedMul(M[2, 2], V.Z);
 end;
 
+function Mat3RotateX(Angle: TFixed): TMat3;
+var
+  c, s: TFixed;
+  a: Double;
+begin
+  a := Angle / FP_ONE;
+  c := FixedFromFloat(Cos(a));
+  s := FixedFromFloat(Sin(a));
+
+  Result := Mat3Identity;
+  Result[1, 1] := c;
+  Result[1, 2] := -s;
+  Result[2, 1] := s;
+  Result[2, 2] := c;
+end;
+
 function Mat3RotateY(Angle: TFixed): TMat3;
 var
   c, s: TFixed;
@@ -153,6 +204,96 @@ begin
   Result[0, 2] := s;
   Result[2, 0] := -s;
   Result[2, 2] := c;
+end;
+
+function Mat3RotateZ(Angle: TFixed): TMat3;
+var
+  c, s: TFixed;
+  a: Double;
+begin
+  a := Angle / FP_ONE;
+  c := FixedFromFloat(Cos(a));
+  s := FixedFromFloat(Sin(a));
+
+  Result := Mat3Identity;
+  Result[0, 0] := c;
+  Result[0, 1] := -s;
+  Result[1, 0] := s;
+  Result[1, 1] := c;
+end;
+
+procedure CameraLookAt(var Cam: TCamera3D; const Target: TVec3);
+var
+  dx, dy, dz: Double;
+  dist: Double;
+begin
+  dx := (Target.X - Cam.Pos.X) / FP_ONE;
+  dy := (Target.Y - Cam.Pos.Y) / FP_ONE;
+  dz := (Target.Z - Cam.Pos.Z) / FP_ONE;
+
+  if (dx = 0.0) and (dy = 0.0) and (dz = 0.0) then
+    Exit;
+
+  Cam.Rot.Y := FixedFromFloat(ArcTan2(dx, dz));
+  dist := Sqrt((dx * dx) + (dz * dz));
+  Cam.Rot.X := -FixedFromFloat(ArcTan2(dy, dist));
+end;
+
+function WorldToCamera(const Cam: TCamera3D; const P: TVec3): TVec3;
+var
+  rot: TMat3;
+begin
+  Result := Vec3Sub(P, Cam.Pos);
+  if Cam.Rot.Y <> 0 then
+  begin
+    rot := Mat3RotateY(-Cam.Rot.Y);
+    Result := Mat3MulVec3(rot, Result);
+  end;
+  if Cam.Rot.X <> 0 then
+  begin
+    rot := Mat3RotateX(-Cam.Rot.X);
+    Result := Mat3MulVec3(rot, Result);
+  end;
+  if Cam.Rot.Z <> 0 then
+  begin
+    rot := Mat3RotateZ(-Cam.Rot.Z);
+    Result := Mat3MulVec3(rot, Result);
+  end;
+end;
+
+function ProjectPoint(const Cam: TCamera3D; const P: TVec3; out SX, SY: Integer): Boolean;
+var
+  rel    : TVec3;
+  projX  : TFixed;
+  projY  : TFixed;
+  fov    : TFixed;
+  centerX: Integer;
+  centerY: Integer;
+begin
+  Result := False;
+  if Cam = nil then
+    Exit;
+
+  if (Cam.Viewport.W <= 0) or (Cam.Viewport.H <= 0) then
+    Exit;
+
+  fov := Cam.Fov;
+  if fov = 0 then
+    fov := FixedFromInt(Cam.Viewport.W div 2);
+
+  centerX := Cam.Viewport.X + (Cam.Viewport.W div 2);
+  centerY := Cam.Viewport.Y + (Cam.Viewport.H div 2);
+
+  rel := WorldToCamera(Cam, P);
+  if rel.Z <= FP_ONE then
+    Exit;
+
+  projX := TFixed((Int64(rel.X) * Int64(fov)) div rel.Z);
+  projY := TFixed((Int64(rel.Y) * Int64(fov)) div rel.Z);
+
+  SX := centerX + FixedToInt(projX);
+  SY := centerY - FixedToInt(projY);
+  Result := True;
 end;
 
 end.

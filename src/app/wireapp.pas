@@ -10,6 +10,7 @@ implementation
 
 uses
   Crt,
+  AppFrame,
   EngInp,
   InpState,
   Render,
@@ -20,17 +21,19 @@ uses
 procedure AppWire;
 var
   Input: TInpState;
+  frameStart: QWord;
 begin
   SetRenderMode(rmBasic2D);
   SetScreen(TWireScreen.Create);
 
   repeat
+    FrameLimiterStart(frameStart);
     InputPoll(Input);
 
     UpdateCurrentScreen(Input);
     RenderCurrentScreen;
 
-    Delay(20);
+    FrameLimiterEnd(frameStart);
     if Input.Buttons[BTN_ESCAPE].Pressed then
       Break;
   until False;

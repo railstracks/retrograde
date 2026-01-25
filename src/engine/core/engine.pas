@@ -31,6 +31,8 @@ uses
   Rend2D,
   BackVGA,
   BackSVGA,
+  BackCGA,
+  BackEGA,
   BackAuto,
   BackSDL;
 
@@ -51,6 +53,8 @@ var
 {$IFDEF GO32V2}
   VGABackend     : IRenderBackend;
   SVGABackend    : IRenderBackend;
+  CGABackend     : IRenderBackend;
+  EGABackend     : IRenderBackend;
 {$ELSE}
   SDLBackend     : IRenderBackend;
 {$ENDIF}
@@ -118,11 +122,15 @@ begin
         VGABackend := TVGABackend.Create(Surf2DInst);
         Basic2DBackend := VGABackend;
       end;
-    vmEGA, vmCGA:
+    vmCGA:
       begin
-        LogMsg('Basic2D: requested mode not implemented, using VGA');
-        VGABackend := TVGABackend.Create(Surf2DInst);
-        Basic2DBackend := VGABackend;
+        CGABackend := TCGABackend.Create(Surf2DInst);
+        Basic2DBackend := CGABackend;
+      end;
+    vmEGA:
+      begin
+        EGABackend := TEGABackend.Create(Surf2DInst);
+        Basic2DBackend := EGABackend;
       end;
   else
     VGABackend  := TVGABackend.Create(Surf2DInst);

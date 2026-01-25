@@ -6,15 +6,17 @@ interface
 
 uses
   Render,
-  Surf2D;
+  Surf2D,
+  LineAsm;
 
 type
-  TBasic2DRenderer = class(TInterfacedObject, IBasic2DRender)
+  TBasic2DRenderer = class(TInterfacedObject, IBasic2DRender, IRaw2DRender)
   private
     FSurface : TSurf2D;
     FDesc    : TSurfaceDesc;
 
     function GetSurface: TSurfaceDesc;
+    function GetRawSurface: TRawSurface;
   public
     constructor Create(ASurface: TSurf2D);
 
@@ -29,6 +31,7 @@ type
     procedure Tile(const Src: TRawSurface; X, Y, W, H: LongInt);
 
     property Surface: TSurfaceDesc read GetSurface;
+    property RawSurface: TRawSurface read GetRawSurface;
   end;
 
 implementation
@@ -49,6 +52,11 @@ begin
   Result := FDesc;
 end;
 
+function TBasic2DRenderer.GetRawSurface: TRawSurface;
+begin
+  Result := FSurface.Raw;
+end;
+
 { ---------------- Frame ops ---------------- }
 
 procedure TBasic2DRenderer.Clear(Color: Byte);
@@ -67,35 +75,27 @@ end;
 
 procedure TBasic2DRenderer.Line(X1, Y1, X2, Y2: LongInt; Color: Byte);
 var
-  dx, dy, sx, sy, err, e2: LongInt;
+  w, h: Integer;
 begin
-  dx := Abs(X2 - X1);
-  dy := Abs(Y2 - Y1);
-
-  if X1 < X2 then sx := 1 else sx := -1;
-  if Y1 < Y2 then sy := 1 else sy := -1;
-
-  err := dx - dy;
-
-  while True do
+  w := FSurface.Width;
+  h := FSurface.Height;
+  if (X1 >= 0) and (X1 < w) and (Y1 >= 0) and (Y1 < h) and
+     (X2 >= 0) and (X2 < w) and (Y2 >= 0) and (Y2 < h) then
   begin
-    Pixel(X1, Y1, Color);
-    if (X1 = X2) and (Y1 = Y2) then Break;
-
-    e2 := err shl 1;
-
-    if e2 > -dy then
-    begin
-      err := err - dy;
-      X1 := X1 + sx;
-    end;
-
-    if e2 < dx then
-    begin
-      err := err + dx;
-      Y1 := Y1 + sy;
-    end;
+    FastLine8Raw(FSurface.Pixels, w, X1, Y1, X2, Y2, Color);
+    Exit;
   end;
+  FastLine8Clipped(
+    FSurface.Pixels,
+    w,
+    w,
+    h,
+    X1,
+    Y1,
+    X2,
+    Y2,
+    Color
+  );
 end;
 
 procedure TBasic2DRenderer.Rect(X, Y, W, H: LongInt; Color: Byte);
@@ -108,11 +108,30 @@ end;
 
 procedure TBasic2DRenderer.FillRect(X, Y, W, H: LongInt; Color: Byte);
 var
-  i, j: LongInt;
+  row: LongInt;
+  x0, y0, x1, y1: LongInt;
+  surfW, surfH: LongInt;
+  dstStride: LongInt;
+  dstPtr: PByte;
 begin
-  for j := 0 to H - 1 do
-    for i := 0 to W - 1 do
-      Pixel(X + i, Y + j, Color);
+  surfW := FSurface.Width;
+  surfH := FSurface.Height;
+  x0 := X;
+  y0 := Y;
+  x1 := X + W;
+  y1 := Y + H;
+  if x0 < 0 then x0 := 0;
+  if y0 < 0 then y0 := 0;
+  if x1 > surfW then x1 := surfW;
+  if y1 > surfH then y1 := surfH;
+  if (x1 <= x0) or (y1 <= y0) then
+    Exit;
+  dstStride := surfW;
+  for row := y0 to y1 - 1 do
+  begin
+    dstPtr := PByte(PtrUInt(FSurface.Pixels) + PtrUInt(row * dstStride + x0));
+    FillChar(dstPtr^, x1 - x0, Color);
+  end;
 end;
 
 procedure TBasic2DRenderer.Blit(const Src: TRawSurface; X, Y: LongInt);

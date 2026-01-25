@@ -6,23 +6,31 @@ This document is the deep technical reference for Retrograde's current and plann
 
 Retrograde is a small, explicit, retro-style engine with two active render pipelines (text and Basic2D) and a single screen-driven main loop. It targets DOS (GO32V2) and Linux, with platform differences isolated behind backends and input layers. The application sets a global render mode; the screen manager dispatches rendering through that mode for the duration of the run.
 
+## Documentation
+
+- `tutorials.md` provides an index of engine tutorials.
+- Each tutorial lives in `tutorials/*.md`.
+- `demos.md` provides an index of runnable demos and shared screens.
+- Each demo or screen note lives in `demos/*.md`.
+
 ## Line Index
 
 - Overview: 5
-- Repository map: 27
-- Entry points and lifecycle: 41
-- Engine state: 61
-- Logging: 73
-- Sound system: 78
-- Screen system: 96
-- Rendering system: 115
-- Input system: 190
-- Platform layer: 222
-- Application screens: 229
-- Runtime flow (current): 242
-- Known limitations: 258
-- Planned architecture: 265
-- Extension guidelines: 279
+- Documentation: 9
+- Repository map: 35
+- Entry points and lifecycle: 51
+- Engine state: 74
+- Logging: 86
+- Sound system: 91
+- Screen system: 109
+- Rendering system: 128
+- Input system: 216
+- Platform layer: 248
+- Application screens: 255
+- Runtime flow (current): 269
+- Known limitations: 286
+- Planned architecture: 294
+- Extension guidelines: 308
 
 ## Repository map
 
@@ -30,7 +38,9 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 src/
   app/
     bin/          Application entry points / binaries
-    *.pas         Screens and application logic
+    *.pas         Application entry logic
+    screens/      Screen implementations
+    actors/       Actor implementations (future)
   engine/
     core/         Engine lifecycle, screens, screen manager
     input/        Unified input state and platform backends
@@ -40,11 +50,14 @@ src/
 
 ## Entry points and lifecycle
 
-- `src/app/bin/game.pas` is the main 2D demo entry. It calls `EngineRun(@AppMain)`.
+- `src/app/bin/svga2d.pas` is the main SVGA demo entry. It calls `EngineRun(@AppSVGA)`.
 - `src/app/bin/wire3d.pas` is the wireframe spike entry. It calls `EngineRun(@AppWire)`.
+- `src/app/bin/cga2d.pas` is the CGA Basic2D test entry. It calls `EngineRun(@AppCGA)`.
+- `src/app/bin/ega2d.pas` is the EGA Basic2D test entry. It calls `EngineRun(@AppEGA)`.
+- `src/app/bin/vga2d.pas` is the VGA Basic2D test entry. It calls `EngineRun(@AppVGA)`.
 - `src/engine/core/engine.pas` orchestrates engine init, pipeline creation, and shutdown.
 - `src/engine/render/rendcfg.pas` holds the global Basic2D surface size; the app sets it before `EngineRun`.
-- The demo app sets `SetBasic2DSize(640, 480)` in `src/app/bin/game.pas`.
+- The SVGA demo sets `SetBasic2DSize(640, 480)` in `src/app/bin/svga2d.pas`.
 
 Current lifecycle in `EngineRun`:
 
@@ -119,13 +132,13 @@ Critical rule:
 - `src/engine/render/render.pas` defines:
   - `TRenderMode` (`rmText`, `rmBasic2D`)
   - `ITextRender` and `IBasic2DRender`
+  - `IRaw2DRender` for exposing raw 8-bit surfaces to optimized render paths
   - `IRenderBackend`
   - `TSurfaceDesc`
   - `TRawSurface` for lightweight blitting
 - `src/engine/render/rendcfg.pas` configures Basic2D:
   - `SetBasic2DSize` for surface dimensions.
-  - `SetBasic2DVideoMode` for DOS mode selection (`vmAuto`, `vmSVGA`, `vmVGA`, `vmEGA`, `vmCGA`).
-  - EGA/CGA backends are not implemented yet; these currently map to VGA.
+- `SetBasic2DVideoMode` for DOS mode selection (`vmAuto`, `vmSVGA`, `vmVGA`, `vmEGA`, `vmCGA`).
 
 Screen-to-hardware flow:
 
@@ -161,6 +174,12 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - 2x upscale from 320x200 when using the default surface; scale=1 when the surface matches the mode
   - VBE calls use a persistent DOS buffer (`global_dos_alloc`) via `EnsureVbeDosBuffer`
   - `Registers` is zeroed before every BIOS interrupt
+- Backend: `src/engine/render/backcga.pas` (`TCGABackend`)
+  - DOS Mode 04h, 320x200x2 (4-color)
+  - CGA palette set to cyan/magenta/white (bright)
+- Backend: `src/engine/render/backega.pas` (`TEGABackend`)
+  - DOS Mode 0Dh, 320x200x4 (16-color)
+  - EGA palette mapped to base 16 colors
 - Backend: `src/engine/render/backsdl.pas` (`TSDLBackend`)
   - SDL2 window + streaming texture
   - Palette-expanded from the 8-bit surface
@@ -171,11 +190,16 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/render/pcx.pas` (8-bit PCX loader, palette-mapped to VGA 256)
   - `src/engine/render/sprite2d.pas` (`TSprite2D` with optional transparent keying and named animations)
 - Experimental wireframe spike (not yet integrated into the main render mode):
-  - `src/engine/core/math3d.pas` (fixed-point Vec3/Mat3/Mat4 helpers)
-  - `src/engine/core/world3d.pas` + `src/engine/core/wiremesh.pas`
-  - `src/engine/core/cam3d.pas` + `src/engine/core/wirebat.pas`
-  - `src/engine/render/rendw3d.pas` (line renderer using Basic2D)
-  - `src/app/scrwire.pas` + `src/app/wireapp.pas`
+  - `src/engine/core/s3dcore.pas` (fixed-point Vec3/Mat3/Mat4 helpers + camera)
+  - `src/engine/core/s3dworld.pas` + `src/engine/core/s3dmesh.pas`
+    - `TS3DMesh` carries triangle faces and edge→face adjacency for wire culling.
+  - `src/engine/core/s3dras.pas` (software Z-buffer and triangle depth fill; used by solid modes later)
+  - `src/engine/core/s3dwf.pas` + `src/engine/core/s3dbat.pas`
+    - `BuildWireBatch` emits line batches only when any adjacent face is front-facing.
+    - Per-frame vertex projection cache avoids per-edge projection work.
+  - `src/engine/render/rendw3d.pas` (line renderer using Basic2D; octant-batched lines via `LineAsm` on DOS)
+  - `src/engine/render/lineasm.pas` (GO32V2 line rasterizer with octant-specific loops)
+  - `src/app/screens/scrwire.pas` + `src/app/wireapp.pas` (wireframe camera + line batch draw)
 
 Protected-mode VGA detail:
 - In GO32V2, VGA memory cannot be accessed via a normal pointer. `TVGABackend` uses an absolute segment mapping at `$A000:0000`.
@@ -183,6 +207,8 @@ Protected-mode VGA detail:
 ### Backend selection
 
 - DOS: Basic2D uses SVGA if available, otherwise VGA.
+- DOS: `vmCGA` forces the CGA backend (Mode 04h).
+- DOS: `vmEGA` forces the EGA backend (Mode 0Dh).
 - Linux: Basic2D uses the SDL backend.
 - If SVGA init fails at runtime, the backend falls back to VGA.
 - SDL backend + SDL keyboard input are compiled when `USE_SDL` is defined (see `compile.sh`).
@@ -228,16 +254,17 @@ Protected-mode VGA detail:
 
 ## Application screens
 
-- `src/app/helloapp.pas` sets up the main loop and screen switching:
+- `src/app/svgaapp.pas` sets up the main loop and screen switching:
   - Left/Right arrows cycle screens
   - Uses edge-triggered input for switching
+- `src/app/cgaapp.pas`, `src/app/egaapp.pas`, and `src/app/vgaapp.pas` run a single Basic2D demo screen.
 - `src/app/wireapp.pas` runs the wireframe spike binary with a single screen.
-- `src/app/scrcalib.pas` is a Basic2D calibration UI:
+- `src/app/screens/scrcalib.pas` is a Basic2D calibration UI:
   - Axis focus and calibration tracking in Basic2D
   - Slider bars with focal markers for axis values
-- `src/app/scrdem2d.pas` demonstrates Basic2D rendering:
+- `src/app/screens/scrdem2d.pas` demonstrates Basic2D rendering:
   - Tileable PCX background, sprite blit, crosshair, and overlay
-- `src/app/scrwire.pas` demonstrates the wireframe spike (camera + line batch + Basic2D line draw).
+- `src/app/screens/scrwire.pas` demonstrates the wireframe spike (camera + line batch + Basic2D line draw).
 
 ## Runtime flow (current)
 
@@ -245,10 +272,11 @@ Protected-mode VGA detail:
 AppMain loop
   SetRenderMode(...)
   SetScreen(...)
+  FrameLimiterStart(...)
   InputPoll
   UpdateCurrentScreen(Input)
   RenderCurrentScreen
-  Delay(20)
+  FrameLimiterEnd(...)
 ```
 
 Notes:
@@ -260,6 +288,7 @@ Notes:
 - VGA palette control is fixed to the shared VGA-256 palette (not yet configurable).
 - Vsync wait is not yet implemented (`$3DA` polling).
 - DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox or force VGA.
+- EGA backend is implemented (Mode 0Dh, 16-color).
 - DOS build copies use 8.3 filenames; keep unit filenames short (e.g., `rendcfg.pas`).
 
 ## Planned architecture

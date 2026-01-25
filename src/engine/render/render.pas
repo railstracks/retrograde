@@ -84,6 +84,14 @@ type
     procedure Tile(const Src: TRawSurface; X, Y, W, H: LongInt);
   end;
 
+type
+  IRaw2DRender = interface
+    ['{9C5A3B12-8F4E-4E8A-9B12-5D4C7A91F2B4}']
+
+    function GetRawSurface: TRawSurface;
+    property RawSurface: TRawSurface read GetRawSurface;
+  end;
+
 { ===============================
   Backend interface (engine-facing)
   =============================== }

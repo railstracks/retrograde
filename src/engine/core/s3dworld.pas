@@ -1,51 +1,51 @@
-unit World3D;
+unit S3DWorld;
 
 {$MODE OBJFPC}
 
 interface
 
 uses
-  Math3D,
-  WireMesh;
+  S3DCore,
+  S3DMesh;
 
 type
-  TWorldObject = record
+  TS3DObject = record
     Pos  : TVec3;
     Rot  : TVec3;
-    Mesh : PWireMesh;
+    Mesh : PS3DMesh;
   end;
 
-  TWorld3D = class
+  TS3DWorld = class
   private
-    FObjects: array of TWorldObject;
+    FObjects: array of TS3DObject;
   public
     procedure Clear;
-    function AddObject(const Obj: TWorldObject): Integer;
+    function AddObject(const Obj: TS3DObject): Integer;
     function Count: Integer;
-    function GetObject(Index: Integer): TWorldObject;
-    procedure SetObject(Index: Integer; const Obj: TWorldObject);
+    function GetObject(Index: Integer): TS3DObject;
+    procedure SetObject(Index: Integer; const Obj: TS3DObject);
   end;
 
 implementation
 
-procedure TWorld3D.Clear;
+procedure TS3DWorld.Clear;
 begin
   SetLength(FObjects, 0);
 end;
 
-function TWorld3D.AddObject(const Obj: TWorldObject): Integer;
+function TS3DWorld.AddObject(const Obj: TS3DObject): Integer;
 begin
   Result := Length(FObjects);
   SetLength(FObjects, Result + 1);
   FObjects[Result] := Obj;
 end;
 
-function TWorld3D.Count: Integer;
+function TS3DWorld.Count: Integer;
 begin
   Result := Length(FObjects);
 end;
 
-function TWorld3D.GetObject(Index: Integer): TWorldObject;
+function TS3DWorld.GetObject(Index: Integer): TS3DObject;
 begin
   if (Index < 0) or (Index >= Length(FObjects)) then
   begin
@@ -55,7 +55,7 @@ begin
   Result := FObjects[Index];
 end;
 
-procedure TWorld3D.SetObject(Index: Integer; const Obj: TWorldObject);
+procedure TS3DWorld.SetObject(Index: Integer; const Obj: TS3DObject);
 begin
   if (Index < 0) or (Index >= Length(FObjects)) then
     Exit;

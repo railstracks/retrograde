@@ -1,4 +1,4 @@
-program Game;
+program SVGA2D;
 
 {$MODE OBJFPC}
 
@@ -7,11 +7,11 @@ uses
   EngSound,
   EngSndTy,
   RendCfg,
-  HelloApp;
+  SvgaApp;
 
 begin
   SetBasic2DSize(640, 480);
   SetBasic2DVideoMode(vmSVGA);
   SoundSetMode(EngSndTy.smSB16);
-  EngineRun(@AppMain);
+  EngineRun(@AppSVGA);
 end.

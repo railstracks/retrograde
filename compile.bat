@@ -21,16 +21,24 @@ copy src\engine\render\*.pas buildsrc >NUL
 
 REM --- App ---
 copy src\app\*.pas buildsrc >NUL
+copy src\app\screens\*.pas buildsrc >NUL
+copy src\app\actors\*.pas buildsrc >NUL
 
-IF NOT EXIST buildsrc\game.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\svga2d.pas GOTO BUILD_ERROR
 IF NOT EXIST buildsrc\wire3d.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\cga2d.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\ega2d.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\vga2d.pas GOTO BUILD_ERROR
 
 echo Building...
 
 IF NOT EXIST built mkdir built
 
-CALL buildone.bat buildsrc\game.pas built
+CALL buildone.bat buildsrc\svga2d.pas built
 CALL buildone.bat buildsrc\wire3d.pas built
+CALL buildone.bat buildsrc\cga2d.pas built
+CALL buildone.bat buildsrc\ega2d.pas built
+CALL buildone.bat buildsrc\vga2d.pas built
 IF ERRORLEVEL 1 GOTO BUILD_ERROR
 
 echo Build complete.

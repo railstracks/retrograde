@@ -38,6 +38,9 @@ type
     UseAltAnim : Boolean;
     HasAltAnim : Boolean;
     BounceSound : TSound;
+    FFps : Integer;
+    FLastFrameTick : QWord;
+    procedure DrawHud(const R: IBasic2DRender);
   public
     constructor Create; override;
 
@@ -53,6 +56,8 @@ const
   DIGIT_W = 6;
   DIGIT_H = 10;
   DIGIT_SPACING = 2;
+
+  DEMO_FPS_HUD = True;
 
   SEG_A = 1 shl 0;
   SEG_B = 1 shl 1;
@@ -241,11 +246,88 @@ begin
   DrawNumber(R, next + DIGIT_W + DIGIT_SPACING, y, m0101, 11, next);
 end;
 
+procedure TDemo2DScreen.DrawHud(const R: IBasic2DRender);
+const
+  FONT_W = 3;
+  FONT_H = 5;
+  SCALE  = 2;
+type
+  TGlyph = array[0..FONT_H - 1] of Byte;
+const
+  GLYPH_0 : TGlyph = (7, 5, 5, 5, 7);
+  GLYPH_1 : TGlyph = (2, 6, 2, 2, 7);
+  GLYPH_2 : TGlyph = (7, 1, 7, 4, 7);
+  GLYPH_3 : TGlyph = (7, 1, 7, 1, 7);
+  GLYPH_4 : TGlyph = (5, 5, 7, 1, 1);
+  GLYPH_5 : TGlyph = (7, 4, 7, 1, 7);
+  GLYPH_6 : TGlyph = (7, 4, 7, 5, 7);
+  GLYPH_7 : TGlyph = (7, 1, 2, 2, 2);
+  GLYPH_8 : TGlyph = (7, 5, 7, 5, 7);
+  GLYPH_9 : TGlyph = (7, 5, 7, 1, 7);
+  GLYPH_F : TGlyph = (7, 4, 6, 4, 4);
+  GLYPH_P : TGlyph = (7, 5, 7, 4, 4);
+  GLYPH_S : TGlyph = (7, 4, 7, 1, 7);
+  GLYPH_COLON : TGlyph = (0, 2, 0, 2, 0);
+  GLYPH_SPACE : TGlyph = (0, 0, 0, 0, 0);
+var
+  hudX, hudY, row: Integer;
+  s: String;
+  ch: Char;
+
+  procedure DrawChar(GlyphChar: Char; X0, Y0: Integer; Color: Byte);
+  var
+    rr, cc: Integer;
+    mask: Byte;
+    glyph: TGlyph;
+  begin
+    case Ord(GlyphChar) of
+      Ord('0'): glyph := GLYPH_0;
+      Ord('1'): glyph := GLYPH_1;
+      Ord('2'): glyph := GLYPH_2;
+      Ord('3'): glyph := GLYPH_3;
+      Ord('4'): glyph := GLYPH_4;
+      Ord('5'): glyph := GLYPH_5;
+      Ord('6'): glyph := GLYPH_6;
+      Ord('7'): glyph := GLYPH_7;
+      Ord('8'): glyph := GLYPH_8;
+      Ord('9'): glyph := GLYPH_9;
+      Ord('F'): glyph := GLYPH_F;
+      Ord('P'): glyph := GLYPH_P;
+      Ord('S'): glyph := GLYPH_S;
+      Ord(':'): glyph := GLYPH_COLON;
+      Ord(' '): glyph := GLYPH_SPACE;
+    else
+      glyph := GLYPH_SPACE;
+    end;
+    for rr := 0 to FONT_H - 1 do
+    begin
+      mask := glyph[rr];
+      for cc := 0 to FONT_W - 1 do
+      begin
+        if (mask and (1 shl (FONT_W - 1 - cc))) <> 0 then
+          R.FillRect(X0 + cc * SCALE, Y0 + rr * SCALE, SCALE, SCALE, Color);
+      end;
+    end;
+  end;
+begin
+  s := 'FPS:' + IntToStr(FFps);
+  hudX := 6;
+  hudY := 6;
+  for row := 1 to Length(s) do
+  begin
+    ch := s[row];
+    DrawChar(UpCase(ch), hudX, hudY, 15);
+    Inc(hudX, (FONT_W + 1) * SCALE);
+  end;
+end;
+
 { ---------------- Lifecycle ---------------- }
 
 constructor TDemo2DScreen.Create;
 begin
   inherited Create;
+  FFps := 0;
+  FLastFrameTick := 0;
 end;
 
 procedure TDemo2DScreen.Enter;
@@ -271,6 +353,8 @@ begin
   UseAltAnim := False;
   HasAltAnim := False;
   BounceSound := nil;
+  FFps := 0;
+  FLastFrameTick := 0;
 
   grassPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'grass.pcx');
   LogMsg('ScrDem2D: grass path=' + grassPath);
@@ -410,7 +494,18 @@ procedure TDemo2DScreen.RenderBasic2D(const R: IBasic2DRender);
 var
   cx, cy : Integer;
   w, h   : Integer;
+  tFrame : QWord;
+  dtFrame : QWord;
 begin
+  tFrame := GetTickCount64;
+  if FLastFrameTick <> 0 then
+  begin
+    dtFrame := tFrame - FLastFrameTick;
+    if dtFrame > 0 then
+      FFps := Integer((1000 + (dtFrame div 2)) div dtFrame);
+  end;
+  FLastFrameTick := tFrame;
+
   { Background }
   w := R.Surface.Width;
   h := R.Surface.Height;
@@ -447,6 +542,9 @@ begin
 
   { Mode overlay }
   DrawModeOverlay(R);
+
+  if DEMO_FPS_HUD then
+    DrawHud(R);
 end;
 
 end.
