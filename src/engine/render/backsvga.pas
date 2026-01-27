@@ -6,6 +6,7 @@ interface
 
 uses
   Render,
+  RendCfg,
   Surf2D,
   EngLog,
   EngState,
@@ -598,6 +599,12 @@ begin
     Exit;
   if not FActive then
     Exit;
+
+  if GetBasic2DVSyncEnabled then
+  begin
+    while (Port[$3DA] and $08) <> 0 do ;
+    while (Port[$3DA] and $08) = 0 do ;
+  end;
 
   if FScale = 1 then
   begin

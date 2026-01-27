@@ -105,6 +105,9 @@ src/
 │   ├── svgaapp.pas
 │   ├── vgaapp.pas
 │   ├── wireapp.pas
+│   ├── cgaapp.pas
+│   ├── egaapp.pas
+│   ├── pcsapp.pas
 │   ├── screens/
 │   │   ├── scrcalib.pas
 │   │   ├── scrdem2d.pas
@@ -155,6 +158,7 @@ Important files:
 * owns the persistent input state
 * polls platform backends
 * snapshots state for screens
+* maps keyboard input into engine buttons (alphanumerics, punctuation, modifiers, F-keys)
 
 * `inplinux.pas`
 
@@ -200,6 +204,8 @@ TRenderMode = (
 ```
 
 The application sets a single **global render mode** (text or Basic2D) via `SetRenderMode` before screens are created. The screen manager renders through that mode for the entire run and does not switch video backends during screen changes. The Basic2D surface size is configured up front via `SetBasic2DSize` in `RendCfg` (default 320x200; the demo app sets 640x480).
+
+On DOS backends, `SetBasic2DVSyncEnabled` controls whether `Present` waits for vertical retrace (default on).
 
 ### Text pipeline (complete)
 
@@ -350,7 +356,8 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Sprite animations with named states and frame timing
 * Tileable background rendering (Basic2D)
 * WAV sound playback (SDL audio + DOS Sound Blaster)
-* Sound mode selection (`SoundSetMode`) for SB16 16-bit or SB 8-bit output (auto-init DMA with IRQ stall watchdog on DOS)
+* MIDI playback on DOS via MPU-401 UART (Linux stub)
+* Sound mode selection (`SoundSetMode`) for SB16, SB8, or PC speaker output (auto-init DMA with IRQ stall watchdog on DOS); default is `smNone` unless set
 * Software wireframe 3D pipeline (triangle mesh + edge adjacency culling)
 * Wireframe demo app (`wire3d`) with camera orbit and line batching
 * DOS-optimized line rasterizer with octant batching (wireframe)
@@ -359,7 +366,8 @@ The engine architecture accounts for this; game logic should not attempt to “f
 
 * DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox for SVGA or force VGA.
 * DOS build uses 8.3 filenames when copying sources; keep unit filenames short (e.g., `RendCfg`).
-* DOS audio uses Sound Blaster at 22.05 kHz and requires a valid `BLASTER` env (or defaults to `A220 I7 D1`). SB16 16-bit mode uses `H` DMA (default `5`); PC speaker mode is a stub.
+* DOS audio uses Sound Blaster at 22.05 kHz and requires a valid `BLASTER` env (or defaults to `A220 I7 D1`). SB16 16-bit mode uses `H` DMA (default `5`); PC speaker mode uses PIT channel 2 and `.pcs` tone lists.
+* MIDI playback is currently DOS-only (MPU-401 UART); Linux builds stub out MIDI.
 * EGA Basic2D mode is implemented (Mode 0Dh, 16-color). CGA is implemented (Mode 04h, 4-color).
 
 ---

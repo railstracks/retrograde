@@ -6,6 +6,7 @@ interface
 
 uses
   Render,
+  RendCfg,
   Surf2D,
   EngLog,
   EngState,
@@ -34,6 +35,12 @@ type
 
 var
   VGAMem : TVGAMemory absolute $A000:0000;
+
+procedure WaitVSync;
+begin
+  while (Port[$3DA] and $08) <> 0 do ;
+  while (Port[$3DA] and $08) = 0 do ;
+end;
 
 procedure SetPaletteVGA;
 var
@@ -116,6 +123,8 @@ var
 begin
 {$IFDEF GO32V2}
 
+  if GetBasic2DVSyncEnabled then
+    WaitVSync;
   for i := 0 to (VGA_WIDTH * VGA_HEIGHT) - 1 do
     VGAMem[i] := FSurface.Pixels[i];
 

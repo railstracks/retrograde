@@ -6,10 +6,15 @@ interface
 
 uses
   EngLog,
+  EngMidi,
   EngSound,
   Screen,
   InpState,
   Render;
+
+type
+  TBasic2DOverlayProc = procedure(const R: IBasic2DRender);
+  TSoundUpdateHook = procedure;
 
 procedure SetScreen(NewScreen: TScreen);
 procedure UpdateCurrentScreen(const Input: TInpState);
@@ -24,6 +29,8 @@ procedure SetTextBackend(const B: IRenderBackend);
 
 procedure SetBasic2DRenderer(const R: IBasic2DRender);
 procedure SetBasic2DBackend(const B: IRenderBackend);
+procedure SetBasic2DOverlay(Proc: TBasic2DOverlayProc);
+procedure SetSoundUpdateHooks(OnStart, OnEnd: TSoundUpdateHook);
 
 function HasScreen: Boolean;
 
@@ -37,6 +44,9 @@ var
 
   TextBackend      : IRenderBackend  = nil;
   Basic2DBackend   : IRenderBackend  = nil;
+  Basic2DOverlay   : TBasic2DOverlayProc = nil;
+  SoundUpdateStartHook : TSoundUpdateHook = nil;
+  SoundUpdateEndHook   : TSoundUpdateHook = nil;
 
   CurrentRenderMode : TRenderMode = rmText;
   RenderModeLocked  : Boolean = False;
@@ -62,6 +72,17 @@ begin
   Basic2DBackend := B;
 end;
 
+procedure SetBasic2DOverlay(Proc: TBasic2DOverlayProc);
+begin
+  Basic2DOverlay := Proc;
+end;
+
+procedure SetSoundUpdateHooks(OnStart, OnEnd: TSoundUpdateHook);
+begin
+  SoundUpdateStartHook := OnStart;
+  SoundUpdateEndHook := OnEnd;
+end;
+
 procedure SetScreen(NewScreen: TScreen);
 begin
   if Assigned(CurrentScreen) then
@@ -84,7 +105,12 @@ end;
 
 procedure UpdateCurrentScreen(const Input: TInpState);
 begin
+  if Assigned(SoundUpdateStartHook) then
+    SoundUpdateStartHook;
   SoundUpdate;
+  MidiUpdate;
+  if Assigned(SoundUpdateEndHook) then
+    SoundUpdateEndHook;
   if Assigned(CurrentScreen) then
     CurrentScreen.Update(Input);
 end;
@@ -133,6 +159,8 @@ begin
     rmBasic2D:
       begin
         CurrentScreen.RenderBasic2D(Basic2DRenderer);
+        if Assigned(Basic2DOverlay) then
+          Basic2DOverlay(Basic2DRenderer);
         Basic2DBackend.Present;
 
         if not FirstPresentLogged then

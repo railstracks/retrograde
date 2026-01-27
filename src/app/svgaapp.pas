@@ -11,6 +11,7 @@ implementation
 uses
   Crt,
   AppFrame,
+  AppPerf,
   EngInp,
   InpState,
   Render,
@@ -48,6 +49,7 @@ var
 begin
   { Global render mode for this app }
   SetRenderMode(rmBasic2D);
+  PerfInit;
 
   { Initial screen }
   CurrentID := sidCalibrate;
@@ -58,8 +60,11 @@ begin
 
   { Main loop }
   repeat
+    PerfFrameStart;
     FrameLimiterStart(frameStart);
     InputPoll(Input);
+    PerfMarkInput;
+    PerfHandleInput(Input);
 
     { -------- Screen switching (edge-triggered) -------- }
 
@@ -89,9 +94,12 @@ begin
     { -------- Update + Render -------- }
 
     UpdateCurrentScreen(Input);
+    PerfMarkUpdate;
     RenderCurrentScreen;
+    PerfMarkRender;
 
     FrameLimiterEnd(frameStart);
+    PerfFrameEnd;
 
     { -------- Global exit -------- }
 

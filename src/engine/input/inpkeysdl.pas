@@ -44,11 +44,35 @@ begin
     SDLK_DOWN:      Exit(#80);
     SDLK_LEFT:      Exit(#75);
     SDLK_RIGHT:     Exit(#77);
+    SDLK_HOME:      Exit(#71);
+    SDLK_END:       Exit(#79);
+    SDLK_PAGEUP:    Exit(#73);
+    SDLK_PAGEDOWN:  Exit(#81);
+    SDLK_INSERT:    Exit(#82);
+    SDLK_DELETE:    Exit(#83);
     SDLK_RETURN:    Exit(#13);
     SDLK_KP_ENTER:  Exit(#13);
     SDLK_ESCAPE:    Exit(#27);
     SDLK_BACKSPACE: Exit(#8);
     SDLK_TAB:       Exit(#9);
+    SDLK_LCTRL:     Exit(#29);
+    SDLK_RCTRL:     Exit(#29);
+    SDLK_LSHIFT:    Exit(#42);
+    SDLK_RSHIFT:    Exit(#54);
+    SDLK_LALT:      Exit(#56);
+    SDLK_RALT:      Exit(#56);
+    SDLK_F1:        Exit(#59);
+    SDLK_F2:        Exit(#60);
+    SDLK_F3:        Exit(#61);
+    SDLK_F4:        Exit(#62);
+    SDLK_F5:        Exit(#63);
+    SDLK_F6:        Exit(#64);
+    SDLK_F7:        Exit(#65);
+    SDLK_F8:        Exit(#66);
+    SDLK_F9:        Exit(#67);
+    SDLK_F10:       Exit(#68);
+    SDLK_F11:       Exit(#133);
+    SDLK_F12:       Exit(#134);
   end;
 
   if (Sym >= 32) and (Sym <= 126) then

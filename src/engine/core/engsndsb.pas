@@ -44,6 +44,7 @@ end;
 function SoundModeName(Mode: TSoundMode): String;
 begin
   case Mode of
+    smNone: Result := 'none';
     smSB8: Result := 'sb8';
     smSB16: Result := 'sb16';
     smPCSpeaker: Result := 'pcspeaker';

@@ -10,6 +10,8 @@ uses
 procedure Init;
 procedure Shutdown;
 procedure Poll(var State: TInpState);
+procedure PollAxes(var State: TInpState);
+procedure PollButtons(var State: TInpState);
 
 implementation
 
@@ -73,10 +75,15 @@ begin
 end;
 
 procedure Poll(var State: TInpState);
+begin
+  PollAxes(State);
+  PollButtons(State);
+end;
+
+procedure PollAxes(var State: TInpState);
 {$IFDEF GO32V2}
 var
   Axes    : array[0..3] of Integer;
-  Buttons : Byte;
   i       : Integer;
 {$ENDIF}
 begin
@@ -92,6 +99,17 @@ begin
 
   State.AxisCount := 4;
 
+{$ENDIF}
+end;
+
+procedure PollButtons(var State: TInpState);
+{$IFDEF GO32V2}
+var
+  Buttons : Byte;
+  i       : Integer;
+{$ENDIF}
+begin
+{$IFDEF GO32V2}
   Buttons := ReadJoystickButtons;
 
   for i := 0 to 3 do
@@ -101,7 +119,6 @@ begin
   end;
 
   State.ButtonCount := 4;
-
 {$ENDIF}
 end;
 

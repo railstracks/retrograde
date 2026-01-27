@@ -6,6 +6,7 @@ interface
 
 uses
   Render,
+  RendCfg,
   Surf2D,
   EngLog,
   EngState,
@@ -142,6 +143,12 @@ var
   srcRow   : PByte;
   p0, p1, p2, p3 : Byte;
 begin
+  if GetBasic2DVSyncEnabled then
+  begin
+    while (Port[$3DA] and $08) <> 0 do ;
+    while (Port[$3DA] and $08) = 0 do ;
+  end;
+
   if Length(FRowBuf) <> CGA_BYTES_PER_ROW then
     SetLength(FRowBuf, CGA_BYTES_PER_ROW);
 

@@ -29,6 +29,7 @@ IF NOT EXIST buildsrc\wire3d.pas GOTO BUILD_ERROR
 IF NOT EXIST buildsrc\cga2d.pas GOTO BUILD_ERROR
 IF NOT EXIST buildsrc\ega2d.pas GOTO BUILD_ERROR
 IF NOT EXIST buildsrc\vga2d.pas GOTO BUILD_ERROR
+IF NOT EXIST buildsrc\pcsdemo.pas GOTO BUILD_ERROR
 
 echo Building...
 
@@ -39,6 +40,7 @@ CALL buildone.bat buildsrc\wire3d.pas built
 CALL buildone.bat buildsrc\cga2d.pas built
 CALL buildone.bat buildsrc\ega2d.pas built
 CALL buildone.bat buildsrc\vga2d.pas built
+CALL buildone.bat buildsrc\pcsdemo.pas built
 IF ERRORLEVEL 1 GOTO BUILD_ERROR
 
 echo Build complete.

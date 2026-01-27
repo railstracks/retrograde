@@ -18,6 +18,7 @@ procedure SoundInit;
 procedure SoundShutdown;
 procedure SoundUpdate;
 function SoundLoadWav(const Path: String; out Sound: TSound): Boolean;
+function SoundLoadPcs(const Path: String; out Sound: TSound): Boolean;
 procedure SoundPlay(Sound: TSound);
 
 implementation
@@ -35,8 +36,8 @@ uses
   ;
 
 var
-  SoundModeRequested : TSoundMode = smAuto;
-  SoundModeActive : TSoundMode = smAuto;
+  SoundModeRequested : TSoundMode = smNone;
+  SoundModeActive : TSoundMode = smNone;
   SoundReady : Boolean = False;
 
 procedure SoundSetMode(Mode: TSoundMode);
@@ -57,6 +58,14 @@ var
 begin
   if SoundReady then
     Exit;
+
+  if SoundModeRequested = smNone then
+  begin
+    SoundModeActive := smNone;
+    SoundReady := True;
+    LogMsg('Sound.Init: disabled');
+    Exit;
+  end;
 
 {$IFDEF USE_SDL}
   if SoundModeRequested = smPCSpeaker then
@@ -79,6 +88,11 @@ begin
 {$IFDEF GO32V2}
   mode := SoundModeRequested;
   case mode of
+    smNone:
+      begin
+        SoundModeActive := smNone;
+        SoundReady := True;
+      end;
     smSB16:
       begin
         EngSnd16.SoundInit;
@@ -133,14 +147,16 @@ begin
     Exit;
 
 {$IFDEF USE_SDL}
-  EngSndSD.SoundShutdown;
+  if SoundModeActive <> smNone then
+    EngSndSD.SoundShutdown;
   SoundReady := False;
-  SoundModeActive := smAuto;
+  SoundModeActive := smNone;
   Exit;
 {$ENDIF}
 
 {$IFDEF GO32V2}
   case SoundModeActive of
+    smNone: ;
     smSB16: EngSnd16.SoundShutdown;
     smSB8: EngSndS8.SoundShutdown;
     smPCSpeaker: EngSndPC.SoundShutdown;
@@ -148,13 +164,15 @@ begin
     EngSndPC.SoundShutdown;
   end;
   SoundReady := False;
-  SoundModeActive := smAuto;
+  SoundModeActive := smNone;
 {$ENDIF}
 end;
 
 procedure SoundUpdate;
 begin
   if not SoundReady then
+    Exit;
+  if SoundModeActive = smNone then
     Exit;
 
 {$IFDEF USE_SDL}
@@ -182,6 +200,11 @@ begin
     Result := False;
     Exit;
   end;
+  if SoundModeActive = smNone then
+  begin
+    Result := False;
+    Exit;
+  end;
 
 {$IFDEF USE_SDL}
   Result := EngSndSD.SoundLoadWav(Path, Sound);
@@ -201,9 +224,42 @@ begin
 {$ENDIF}
 end;
 
+function SoundLoadPcs(const Path: String; out Sound: TSound): Boolean;
+begin
+  Sound := nil;
+  if not SoundReady then
+  begin
+    LogMsg('Sound.Load: not ready');
+    Result := False;
+    Exit;
+  end;
+  if SoundModeActive = smNone then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+{$IFDEF USE_SDL}
+  LogMsg('Sound.Load: PC speaker not supported');
+  Result := False;
+  Exit;
+{$ENDIF}
+
+{$IFDEF GO32V2}
+  if SoundModeActive = smPCSpeaker then
+    Result := EngSndPC.SoundLoadPcs(Path, Sound)
+  else
+    Result := False;
+{$ELSE}
+  Result := False;
+{$ENDIF}
+end;
+
 procedure SoundPlay(Sound: TSound);
 begin
   if not SoundReady then
+    Exit;
+  if SoundModeActive = smNone then
     Exit;
 
 {$IFDEF USE_SDL}

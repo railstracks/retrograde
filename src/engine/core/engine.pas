@@ -16,6 +16,7 @@ uses
   EngInp,
   EngLog,
   EngSound,
+  EngMidi,
   EngState,
   ScrMgr,
   Render,
@@ -77,6 +78,7 @@ begin
   LogMsg('InputInit complete');
 
   SoundInit;
+  MidiInit;
 
   { --------------------------------
     Text rendering pipeline
@@ -179,6 +181,7 @@ begin
   if Assigned(Basic2DBackend) then
     Basic2DBackend.Shutdown;
 
+  MidiShutdown;
   SoundShutdown;
 
   Surf2DInst.Free;

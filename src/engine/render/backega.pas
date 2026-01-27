@@ -6,6 +6,7 @@ interface
 
 uses
   Render,
+  RendCfg,
   Surf2D,
   EngLog,
   EngState,
@@ -184,6 +185,12 @@ var
   mask     : Byte;
   plane    : Integer;
 begin
+  if GetBasic2DVSyncEnabled then
+  begin
+    while (Port[$3DA] and $08) <> 0 do ;
+    while (Port[$3DA] and $08) = 0 do ;
+  end;
+
   maxW := FSurface.Width;
   if maxW > EGA_WIDTH then
     maxW := EGA_WIDTH;

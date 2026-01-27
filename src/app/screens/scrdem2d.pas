@@ -9,6 +9,7 @@ uses
   InpState,
   Render,
   RendCfg,
+  Rend2D,
   EngState,
   Tex2D,
   Sprite2D,
@@ -16,7 +17,8 @@ uses
   SysUtils,
   EngLog,
   EngSound,
-  EngSndTy;
+  EngSndTy,
+  Surf2D;
 
 type
   TDemo2DScreen = class(TScreen)
@@ -33,6 +35,7 @@ type
     BallTex2 : TTexture2D;
     BallTex3 : TTexture2D;
     BallSprite : TSprite2D;
+    BgSurf  : TSurf2D;
     LastTick : LongWord;
     LastAnimSwitch : LongWord;
     UseAltAnim : Boolean;
@@ -40,6 +43,12 @@ type
     BounceSound : TSound;
     FFps : Integer;
     FLastFrameTick : QWord;
+    PrevX : Integer;
+    PrevY : Integer;
+    PrevW : Integer;
+    PrevH : Integer;
+    PrevDiagOn : Boolean;
+    PrevValid : Boolean;
     procedure DrawHud(const R: IBasic2DRender);
   public
     constructor Create; override;
@@ -58,6 +67,7 @@ const
   DIGIT_SPACING = 2;
 
   DEMO_FPS_HUD = True;
+  DEMO_DIRTY_RECT = True;
 
   SEG_A = 1 shl 0;
   SEG_B = 1 shl 1;
@@ -336,6 +346,7 @@ var
   transparent : Integer;
   grassPath : String;
   ballPath : String;
+  bgRenderer : TBasic2DRenderer;
 begin
   desc := GetBasic2DSize;
   SurfW := desc.Width;
@@ -346,6 +357,7 @@ begin
   BallTex2 := nil;
   BallTex3 := nil;
   BallSprite := nil;
+  BgSurf := nil;
   BallW := 40;
   BallH := 40;
   LastTick := 0;
@@ -355,12 +367,26 @@ begin
   BounceSound := nil;
   FFps := 0;
   FLastFrameTick := 0;
+  PrevX := 0;
+  PrevY := 0;
+  PrevW := 0;
+  PrevH := 0;
+  PrevDiagOn := False;
+  PrevValid := False;
 
   grassPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'grass.pcx');
   LogMsg('ScrDem2D: grass path=' + grassPath);
   if LoadPCXTexture(grassPath, $FFFFFFFF, GrassTex, transparent) then
   begin
     { No transparency for grass }
+  end;
+
+  if GrassTex <> nil then
+  begin
+    BgSurf := TSurf2D.Create(SurfW, SurfH);
+    bgRenderer := TBasic2DRenderer.Create(BgSurf);
+    bgRenderer.Tile(GrassTex.Raw, 0, 0, SurfW, SurfH);
+    bgRenderer.Free;
   end;
 
   ballPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'ball.pcx');
@@ -415,6 +441,8 @@ begin
   FreeAndNil(BallTex2);
   FreeAndNil(BallTex3);
   FreeAndNil(GrassTex);
+  FreeAndNil(BgSurf);
+  PrevValid := False;
 end;
 
 { ---------------- Update ---------------- }
@@ -496,6 +524,52 @@ var
   w, h   : Integer;
   tFrame : QWord;
   dtFrame : QWord;
+  diagOn : Boolean;
+  useDirty : Boolean;
+  rawIntf : IRaw2DRender;
+  rawDst : TRawSurface;
+  curW : Integer;
+  curH : Integer;
+  curX : Integer;
+  curY : Integer;
+
+  procedure RestoreBgRect(
+    const Src: TRawSurface;
+    const Dst: TRawSurface;
+    X, Y, W, H: Integer
+  );
+  var
+    x0, y0 : Integer;
+    x1, y1 : Integer;
+    row    : Integer;
+    copyW  : Integer;
+    srcPtr : PByte;
+    dstPtr : PByte;
+  begin
+    if (W <= 0) or (H <= 0) then
+      Exit;
+
+    x0 := X;
+    y0 := Y;
+    x1 := X + W;
+    y1 := Y + H;
+
+    if x0 < 0 then x0 := 0;
+    if y0 < 0 then y0 := 0;
+    if x1 > Src.Width then x1 := Src.Width;
+    if y1 > Src.Height then y1 := Src.Height;
+
+    copyW := x1 - x0;
+    if (copyW <= 0) or (y1 <= y0) then
+      Exit;
+
+    for row := y0 to y1 - 1 do
+    begin
+      srcPtr := Src.Pixels + row * Src.Stride + x0;
+      dstPtr := Dst.Pixels + row * Dst.Stride + x0;
+      Move(srcPtr^, dstPtr^, copyW);
+    end;
+  end;
 begin
   tFrame := GetTickCount64;
   if FLastFrameTick <> 0 then
@@ -505,12 +579,22 @@ begin
       FFps := Integer((1000 + (dtFrame div 2)) div dtFrame);
   end;
   FLastFrameTick := tFrame;
+  diagOn := (Frame and 16) <> 0;
 
   { Background }
   w := R.Surface.Width;
   h := R.Surface.Height;
-  if GrassTex <> nil then
-    R.Tile(GrassTex.Raw, 0, 0, w, h)
+  useDirty := DEMO_DIRTY_RECT and (BgSurf <> nil) and Supports(R, IRaw2DRender, rawIntf);
+  if useDirty then
+  begin
+    rawDst := rawIntf.RawSurface;
+    if (not PrevValid) or (diagOn <> PrevDiagOn) then
+      R.Blit(BgSurf.Raw, 0, 0)
+    else
+      RestoreBgRect(BgSurf.Raw, rawDst, PrevX, PrevY, PrevW, PrevH);
+  end
+  else if BgSurf <> nil then
+    R.Blit(BgSurf.Raw, 0, 0)
   else
     R.Clear(0);
 
@@ -537,7 +621,7 @@ begin
   R.Rect(10, 10, w - 20, h - 20, 7);
 
   { Simple animation cue }
-  if (Frame and 16) <> 0 then
+  if diagOn then
     R.Line(0, 0, w - 1, h - 1, 2);  { green diagonal }
 
   { Mode overlay }
@@ -545,6 +629,20 @@ begin
 
   if DEMO_FPS_HUD then
     DrawHud(R);
+
+  if useDirty then
+  begin
+    curX := X;
+    curY := Y;
+    curW := BallW;
+    curH := BallH;
+    PrevX := curX;
+    PrevY := curY;
+    PrevW := curW;
+    PrevH := curH;
+    PrevDiagOn := diagOn;
+    PrevValid := True;
+  end;
 end;
 
 end.

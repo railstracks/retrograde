@@ -90,7 +90,11 @@ const
   BTN_PERIOD     = 72;  { . }
   BTN_SLASH      = 73;  { / }
 
-  BTN_COUNT  = 74;
+  BTN_CTRL  = 74;
+  BTN_SHIFT = 75;
+  BTN_ALT   = 76;
+
+  BTN_COUNT  = 77;
 
 type
   TAxisState = record

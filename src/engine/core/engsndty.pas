@@ -12,6 +12,7 @@ uses
 
 type
   TSoundMode = (
+    smNone,
     smAuto,
     smSB8,
     smSB16,

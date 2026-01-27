@@ -19,18 +19,18 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 - Documentation: 9
 - Repository map: 35
 - Entry points and lifecycle: 51
-- Engine state: 74
-- Logging: 86
-- Sound system: 91
-- Screen system: 109
-- Rendering system: 128
-- Input system: 216
-- Platform layer: 248
-- Application screens: 255
-- Runtime flow (current): 269
-- Known limitations: 286
-- Planned architecture: 294
-- Extension guidelines: 308
+- Engine state: 75
+- Logging: 87
+- Sound system: 92
+- Screen system: 115
+- Rendering system: 134
+- Input system: 223
+- Platform layer: 263
+- Application screens: 270
+- Runtime flow (current): 285
+- Known limitations: 303
+- Planned architecture: 310
+- Extension guidelines: 321
 
 ## Repository map
 
@@ -55,6 +55,7 @@ src/
 - `src/app/bin/cga2d.pas` is the CGA Basic2D test entry. It calls `EngineRun(@AppCGA)`.
 - `src/app/bin/ega2d.pas` is the EGA Basic2D test entry. It calls `EngineRun(@AppEGA)`.
 - `src/app/bin/vga2d.pas` is the VGA Basic2D test entry. It calls `EngineRun(@AppVGA)`.
+- `src/app/bin/pcsdemo.pas` is the PC speaker text demo entry. It calls `EngineRun(@AppPCS)`.
 - `src/engine/core/engine.pas` orchestrates engine init, pipeline creation, and shutdown.
 - `src/engine/render/rendcfg.pas` holds the global Basic2D surface size; the app sets it before `EngineRun`.
 - The SVGA demo sets `SetBasic2DSize(640, 480)` in `src/app/bin/svga2d.pas`.
@@ -96,12 +97,17 @@ Notes:
 - DOS backends: `src/engine/core/engsndsb.pas` (Sound Blaster mixer) with thin wrappers:
   - `src/engine/core/engsnd16.pas` for SB16.
   - `src/engine/core/engsnds8.pas` for SB8.
-  - `src/engine/core/engsndpc.pas` for PC speaker (stub).
+  - `src/engine/core/engsndpc.pas` for PC speaker (PIT channel 2).
+- `src/engine/core/engmidi.pas` is the MIDI facade; shared types live in `src/engine/core/engmidty.pas`.
+- DOS MIDI backend: `src/engine/core/engmidid.pas` (MPU-401 UART at `0x330`); Linux stub: `src/engine/core/engmidil.pas`.
+- `ScrMgr.UpdateCurrentScreen` calls `MidiUpdate` every frame.
 - `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode. `smAuto` on DOS attempts SB16 → SB8 → PC speaker.
+- If `SoundSetMode` is not called, the default is `smNone` and the sound stack is not initialized.
+- PC speaker uses `.pcs` tone lists loaded with `SoundLoadPcs` (binary event sequence).
 - DOS uses a software mixer at 22.05 kHz, mono:
   - SB8 uses 8-bit auto-init DMA (`D` channel).
   - SB16 uses 16-bit auto-init DMA (`H` channel) with signed 16-bit samples.
-  - PC speaker mode is stubbed.
+  - PC speaker uses PIT channel 2 tone lists loaded from `.pcs`.
 - DOS sound reads `BLASTER` (defaults `A220 I7 D1`).
 - `SoundUpdate` tracks IRQ stalls and can restart DMA if IRQs stop advancing; this avoids silent playback after bursts.
 - Debug toggles live in `engsndsb.pas` (`SOUND_DEBUG_DMA`, `SOUND_DEBUG_AUDIO`, `SOUND_DEBUG_TEST_TONE`) and should remain off in normal runs; never log from the IRQ handler.
@@ -212,6 +218,7 @@ Protected-mode VGA detail:
 - Linux: Basic2D uses the SDL backend.
 - If SVGA init fails at runtime, the backend falls back to VGA.
 - SDL backend + SDL keyboard input are compiled when `USE_SDL` is defined (see `compile.sh`).
+- DOS backends can wait for vertical retrace in `Present`; toggle with `SetBasic2DVSyncEnabled` (default on).
 
 ## Input system
 
@@ -220,7 +227,7 @@ Protected-mode VGA detail:
 - `src/engine/input/inpstate.pas` defines `TInpState`:
   - `AxisCount`, `ButtonCount`
   - Fixed-size arrays for axes and buttons
-  - Engine button constants: `BTN_UP`, `BTN_DOWN`, `BTN_LEFT`, `BTN_RIGHT`, `BTN_ENTER`, `BTN_ESCAPE`
+  - Engine button constants cover arrows, enter/escape, digits, letters, punctuation, modifiers, and function keys
 
 ### Engine input orchestration
 
@@ -229,12 +236,20 @@ Protected-mode VGA detail:
   1. Polls platform joystick backend (DOS or Linux).
   2. Polls keyboard backend.
   3. Maps keyboard keys to engine buttons without wiping other input state.
+- Joystick axes can be throttled or disabled:
+  - `SetJoystickAxesEnabled(Enabled)`
+  - `SetJoystickAxisPollInterval(Frames)` (defaults to 5)
+- Joystick buttons can be disabled:
+  - `SetJoystickButtonsEnabled(Enabled)`
+  - Buttons are still mapped from keyboard input even when joystick buttons are disabled.
+- Defaults are applied in `InputInit` unless overridden before the first poll.
 
 ### Keyboard input
 
 - `src/engine/input/inpkey.pas` provides per-frame key state.
-- DOS: uses CRT `KeyPressed` and `ReadKey`.
+- DOS: uses CRT `KeyPressed` and `ReadKey` (Ctrl/Shift/Alt read from BIOS flags).
 - Linux: uses `src/engine/input/inpkeysdl.pas` when SDL is enabled, otherwise `src/engine/input/inpkeyli.pas`.
+- SDL keyboard mapping includes function keys and modifiers; terminal input cannot report standalone modifiers.
 
 ### Joystick input
 
@@ -265,6 +280,7 @@ Protected-mode VGA detail:
 - `src/app/screens/scrdem2d.pas` demonstrates Basic2D rendering:
   - Tileable PCX background, sprite blit, crosshair, and overlay
 - `src/app/screens/scrwire.pas` demonstrates the wireframe spike (camera + line batch + Basic2D line draw).
+- `src/app/screens/scrpcs.pas` demonstrates the PC speaker text demo.
 
 ## Runtime flow (current)
 
@@ -282,19 +298,16 @@ AppMain loop
 Notes:
 - Screen switching happens inside `AppMain` based on edge-triggered key input.
 - Backends are initialized once when the global render mode is set; screen transitions do not change video modes.
+- `src/app/appperf.pas` provides an optional profiler HUD (toggle with F9) and sound-update timing hooks via `SetBasic2DOverlay` and `SetSoundUpdateHooks`.
 
 ## Known limitations
 
 - VGA palette control is fixed to the shared VGA-256 palette (not yet configurable).
-- Vsync wait is not yet implemented (`$3DA` polling).
 - DOSBox 0.74 is unstable with protected-mode VBE probing; prefer DOSBox-X/Recalbox or force VGA.
 - EGA backend is implemented (Mode 0Dh, 16-color).
 - DOS build copies use 8.3 filenames; keep unit filenames short (e.g., `rendcfg.pas`).
 
 ## Planned architecture
-
-Near-term:
-- Add vsync wait using `$3DA`.
 
 Mid-term:
 - Tilemaps.
@@ -309,4 +322,4 @@ Long-term:
 
 - New screens should be backend-agnostic and declare `RenderMode` only.
 - New renderers should operate on surfaces; backends should be the only code touching hardware or OS-specific APIs.
-- If you add a new backend or render mode, update `README.md`, this file, and `handoff.md`.
+- If you add a new backend or render mode, update `README.md` and this file.
