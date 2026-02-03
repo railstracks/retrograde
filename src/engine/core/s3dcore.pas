@@ -14,6 +14,11 @@ type
     X, Y, Z: TFixed;
   end;
 
+  TAABB = record
+    Min: TVec3;
+    Max: TVec3;
+  end;
+
   TMat3 = array[0..2, 0..2] of TFixed;
   TMat4 = array[0..3, 0..3] of TFixed;
 
@@ -45,8 +50,15 @@ function Vec3(X, Y, Z: TFixed): TVec3; inline;
 function Vec3Add(const A, B: TVec3): TVec3; inline;
 function Vec3Sub(const A, B: TVec3): TVec3; inline;
 function Vec3Scale(const V: TVec3; S: TFixed): TVec3; inline;
+function Vec3Min(const A, B: TVec3): TVec3; inline;
+function Vec3Max(const A, B: TVec3): TVec3; inline;
 function Vec3Dot(const A, B: TVec3): TFixed;
 function Vec3Cross(const A, B: TVec3): TVec3;
+function Vec3Length(const V: TVec3): TFixed;
+function Vec3Normalize(const V: TVec3): TVec3;
+
+function AABBMake(const MinV, MaxV: TVec3): TAABB; inline;
+function AABBTranslate(const A: TAABB; const Offset: TVec3): TAABB; inline;
 
 function Mat3Identity: TMat3;
 function Mat4Identity: TMat4;
@@ -54,6 +66,7 @@ function Mat3MulVec3(const M: TMat3; const V: TVec3): TVec3;
 function Mat3RotateX(Angle: TFixed): TMat3;
 function Mat3RotateY(Angle: TFixed): TMat3;
 function Mat3RotateZ(Angle: TFixed): TMat3;
+function RotateVec(const Rot: TVec3; const V: TVec3): TVec3;
 procedure CameraLookAt(var Cam: TCamera3D; const Target: TVec3);
 function WorldToCamera(const Cam: TCamera3D; const P: TVec3): TVec3;
 function ProjectPoint(const Cam: TCamera3D; const P: TVec3; out SX, SY: Integer): Boolean;
@@ -131,6 +144,20 @@ begin
   Result.Z := FixedMul(V.Z, S);
 end;
 
+function Vec3Min(const A, B: TVec3): TVec3; inline;
+begin
+  if A.X < B.X then Result.X := A.X else Result.X := B.X;
+  if A.Y < B.Y then Result.Y := A.Y else Result.Y := B.Y;
+  if A.Z < B.Z then Result.Z := A.Z else Result.Z := B.Z;
+end;
+
+function Vec3Max(const A, B: TVec3): TVec3; inline;
+begin
+  if A.X > B.X then Result.X := A.X else Result.X := B.X;
+  if A.Y > B.Y then Result.Y := A.Y else Result.Y := B.Y;
+  if A.Z > B.Z then Result.Z := A.Z else Result.Z := B.Z;
+end;
+
 function Vec3Dot(const A, B: TVec3): TFixed;
 begin
   Result := FixedMul(A.X, B.X) + FixedMul(A.Y, B.Y) + FixedMul(A.Z, B.Z);
@@ -141,6 +168,40 @@ begin
   Result.X := FixedMul(A.Y, B.Z) - FixedMul(A.Z, B.Y);
   Result.Y := FixedMul(A.Z, B.X) - FixedMul(A.X, B.Z);
   Result.Z := FixedMul(A.X, B.Y) - FixedMul(A.Y, B.X);
+end;
+
+function Vec3Length(const V: TVec3): TFixed;
+var
+  dx, dy, dz: Double;
+begin
+  dx := V.X / FP_ONE;
+  dy := V.Y / FP_ONE;
+  dz := V.Z / FP_ONE;
+  Result := FixedFromFloat(Sqrt((dx * dx) + (dy * dy) + (dz * dz)));
+end;
+
+function Vec3Normalize(const V: TVec3): TVec3;
+var
+  len: TFixed;
+  invLen: TFixed;
+begin
+  len := Vec3Length(V);
+  if len <= 0 then
+    Exit(Vec3(0, 0, 0));
+  invLen := FixedDiv(FP_ONE, len);
+  Result := Vec3Scale(V, invLen);
+end;
+
+function AABBMake(const MinV, MaxV: TVec3): TAABB; inline;
+begin
+  Result.Min := MinV;
+  Result.Max := MaxV;
+end;
+
+function AABBTranslate(const A: TAABB; const Offset: TVec3): TAABB; inline;
+begin
+  Result.Min := Vec3Add(A.Min, Offset);
+  Result.Max := Vec3Add(A.Max, Offset);
 end;
 
 function Mat3Identity: TMat3;
@@ -220,6 +281,28 @@ begin
   Result[0, 1] := -s;
   Result[1, 0] := s;
   Result[1, 1] := c;
+end;
+
+function RotateVec(const Rot: TVec3; const V: TVec3): TVec3;
+var
+  mat: TMat3;
+begin
+  Result := V;
+  if Rot.Y <> 0 then
+  begin
+    mat := Mat3RotateY(Rot.Y);
+    Result := Mat3MulVec3(mat, Result);
+  end;
+  if Rot.X <> 0 then
+  begin
+    mat := Mat3RotateX(Rot.X);
+    Result := Mat3MulVec3(mat, Result);
+  end;
+  if Rot.Z <> 0 then
+  begin
+    mat := Mat3RotateZ(Rot.Z);
+    Result := Mat3MulVec3(mat, Result);
+  end;
 end;
 
 procedure CameraLookAt(var Cam: TCamera3D; const Target: TVec3);

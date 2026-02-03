@@ -19,18 +19,18 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 - Documentation: 9
 - Repository map: 35
 - Entry points and lifecycle: 51
-- Engine state: 75
-- Logging: 87
-- Sound system: 92
-- Screen system: 115
-- Rendering system: 134
-- Input system: 223
-- Platform layer: 263
-- Application screens: 270
-- Runtime flow (current): 285
-- Known limitations: 303
-- Planned architecture: 310
-- Extension guidelines: 321
+- Engine state: 76
+- Logging: 88
+- Sound system: 93
+- Screen system: 116
+- Rendering system: 135
+- Input system: 233
+- Platform layer: 273
+- Application screens: 280
+- Runtime flow (current): 295
+- Known limitations: 313
+- Planned architecture: 320
+- Extension guidelines: 337
 
 ## Repository map
 
@@ -52,6 +52,7 @@ src/
 
 - `src/app/bin/svga2d.pas` is the main SVGA demo entry. It calls `EngineRun(@AppSVGA)`.
 - `src/app/bin/wire3d.pas` is the wireframe spike entry. It calls `EngineRun(@AppWire)`.
+- `src/app/bin/solid3d.pas` is the solid 3D spike entry. It calls `EngineRun(@AppSolid)`.
 - `src/app/bin/cga2d.pas` is the CGA Basic2D test entry. It calls `EngineRun(@AppCGA)`.
 - `src/app/bin/ega2d.pas` is the EGA Basic2D test entry. It calls `EngineRun(@AppEGA)`.
 - `src/app/bin/vga2d.pas` is the VGA Basic2D test entry. It calls `EngineRun(@AppVGA)`.
@@ -198,6 +199,15 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
 - Experimental wireframe spike (not yet integrated into the main render mode):
   - `src/engine/core/s3dcore.pas` (fixed-point Vec3/Mat3/Mat4 helpers + camera)
   - `src/engine/core/s3dworld.pas` + `src/engine/core/s3dmesh.pas`
+    - `TS3DWorld` stores ambient/directional lights for flat shading
+  - `src/engine/core/s3dact.pas` for movement helpers (local axes) and swept-AABB motion
+  - `TS3DObject` includes collision state and callbacks; collision meshes default to the render mesh
+  - `S3DMeshBounds` provides local AABB bounds; `S3DMeshInitSphere` adds a simple sphere primitive
+  - `src/engine/core/s3shade.pas` defines the shader function type
+  - `src/engine/core/s3s_flat.pas` implements flat Lambert shading (ambient + directional + point + palette ramp)
+  - `src/engine/core/s3s_unlt.pas` implements unlit shading (mesh color only)
+  - `src/engine/core/s3dsol.pas` builds triangle batches for solid rendering and calls the active shader
+  - `src/engine/render/rendf3d.pas` fills flat-colored triangles with Z testing
     - `TS3DMesh` carries triangle faces and edge→face adjacency for wire culling.
   - `src/engine/core/s3dras.pas` (software Z-buffer and triangle depth fill; used by solid modes later)
   - `src/engine/core/s3dwf.pas` + `src/engine/core/s3dbat.pas`
@@ -312,9 +322,15 @@ Notes:
 Mid-term:
 - Tilemaps.
 - UI widgets.
+- Solid 3D lighting extensions (point/spot lights).
+- Additional shading modes (Gouraud/Phong).
+- Texture-mapped 3D.
+- Rasterization performance pass (fill + Z-buffer).
+- Lighting/collision performance pass.
 
 Long-term:
-- Full software 3D / wireframe mode.
+- Swept mesh collision path (beyond AABB).
+- Optional ASM fast paths for collision overlap and 3D raster setup.
 - Higher-level game framework layer.
 - Resource management.
 

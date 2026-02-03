@@ -34,11 +34,15 @@ type
     EdgeFaces: array of TS3DEdgeFaces;
     FaceNormals: array of TVec3;
     Color    : Byte;
+    Radiance : TFixed;
+    FaceRadiance: array of TFixed;
   end;
 
 procedure S3DMeshInitCube(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
+procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 procedure S3DMeshBuildFaceNormals(var Mesh: TS3DMesh);
 procedure S3DMeshBuildEdgeFaces(var Mesh: TS3DMesh);
+procedure S3DMeshBounds(const Mesh: TS3DMesh; out Bounds: TAABB);
 
 implementation
 
@@ -76,9 +80,67 @@ begin
   Mesh.Faces[11].V0 := 0; Mesh.Faces[11].V1 := 5; Mesh.Faces[11].V2 := 4;
 
   Mesh.Color := Color;
+  Mesh.Radiance := FP_ONE;
+  SetLength(Mesh.FaceRadiance, 0);
 
   S3DMeshBuildFaceNormals(Mesh);
   S3DMeshBuildEdgeFaces(Mesh);
+end;
+
+procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
+var
+  r: TFixed;
+begin
+  r := Size div 2;
+
+  SetLength(Mesh.Vertices, 6);
+  Mesh.Vertices[0] := Vec3( 0,  0,  r); { front }
+  Mesh.Vertices[1] := Vec3( 0,  0, -r); { back }
+  Mesh.Vertices[2] := Vec3(-r,  0,  0); { left }
+  Mesh.Vertices[3] := Vec3( r,  0,  0); { right }
+  Mesh.Vertices[4] := Vec3( 0,  r,  0); { top }
+  Mesh.Vertices[5] := Vec3( 0, -r,  0); { bottom }
+
+  SetLength(Mesh.Faces, 8);
+  Mesh.Faces[0].V0 := 0; Mesh.Faces[0].V1 := 3; Mesh.Faces[0].V2 := 4;
+  Mesh.Faces[1].V0 := 0; Mesh.Faces[1].V1 := 4; Mesh.Faces[1].V2 := 2;
+  Mesh.Faces[2].V0 := 0; Mesh.Faces[2].V1 := 2; Mesh.Faces[2].V2 := 5;
+  Mesh.Faces[3].V0 := 0; Mesh.Faces[3].V1 := 5; Mesh.Faces[3].V2 := 3;
+  Mesh.Faces[4].V0 := 1; Mesh.Faces[4].V1 := 4; Mesh.Faces[4].V2 := 3;
+  Mesh.Faces[5].V0 := 1; Mesh.Faces[5].V1 := 2; Mesh.Faces[5].V2 := 4;
+  Mesh.Faces[6].V0 := 1; Mesh.Faces[6].V1 := 5; Mesh.Faces[6].V2 := 2;
+  Mesh.Faces[7].V0 := 1; Mesh.Faces[7].V1 := 3; Mesh.Faces[7].V2 := 5;
+
+  Mesh.Color := Color;
+  Mesh.Radiance := FP_ONE;
+  SetLength(Mesh.FaceRadiance, 0);
+
+  S3DMeshBuildFaceNormals(Mesh);
+  S3DMeshBuildEdgeFaces(Mesh);
+end;
+
+procedure S3DMeshBounds(const Mesh: TS3DMesh; out Bounds: TAABB);
+var
+  i: Integer;
+  v: TVec3;
+  minV, maxV: TVec3;
+begin
+  if Length(Mesh.Vertices) = 0 then
+  begin
+    Bounds.Min := Vec3(0, 0, 0);
+    Bounds.Max := Vec3(0, 0, 0);
+    Exit;
+  end;
+  minV := Mesh.Vertices[0];
+  maxV := Mesh.Vertices[0];
+  for i := 1 to Length(Mesh.Vertices) - 1 do
+  begin
+    v := Mesh.Vertices[i];
+    minV := Vec3Min(minV, v);
+    maxV := Vec3Max(maxV, v);
+  end;
+  Bounds.Min := minV;
+  Bounds.Max := maxV;
 end;
 
 procedure S3DMeshBuildFaceNormals(var Mesh: TS3DMesh);
@@ -107,7 +169,7 @@ begin
       ny := ny div NORMAL_DIV;
       nz := nz div NORMAL_DIV;
     end;
-    Mesh.FaceNormals[f] := Vec3(TFixed(nx), TFixed(ny), TFixed(nz));
+    Mesh.FaceNormals[f] := Vec3Normalize(Vec3(TFixed(nx), TFixed(ny), TFixed(nz)));
   end;
 end;
 

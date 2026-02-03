@@ -12,6 +12,7 @@ uses
   SysUtils,
   S3DCore,
   S3DWorld,
+  S3DAct,
   S3DBat,
   S3DMesh,
   S3DWF,
@@ -25,6 +26,7 @@ type
     FRenderer : TWire3DRenderer;
     FBatch    : TS3DLineZBatch;
     FMesh     : TS3DMesh;
+    FSphere   : TS3DMesh;
     FWireStats: TS3DWireStats;
     FAngle    : TFixed;
     FLoggedBatch: Boolean;
@@ -34,6 +36,7 @@ type
     FTimeFrame: QWord;
     FFps      : Integer;
     FLastFrameTick: QWord;
+    FCollisions: Integer;
 
     procedure DrawHud(const R: IBasic2DRender);
   public
@@ -67,6 +70,7 @@ begin
   FTimeFrame := 0;
   FFps := 0;
   FLastFrameTick := 0;
+  FCollisions := 0;
 end;
 
 destructor TWireScreen.Destroy;
@@ -80,14 +84,23 @@ end;
 procedure TWireScreen.Enter;
 var
   obj: TS3DObject;
+  sph: TS3DObject;
 begin
   S3DMeshInitCube(FMesh, FixedFromInt(200), 14);
+  S3DMeshInitSphere(FSphere, FixedFromInt(140), 11);
 
+  FWorld.Clear;
+  FWorld.InitObject(obj, @FMesh);
   obj.Pos := Vec3(0, 0, 0);
   obj.Rot := Vec3(0, 0, 0);
-  obj.Mesh := @FMesh;
-  FWorld.Clear;
+  obj.Collidable := True;
   FWorld.AddObject(obj);
+
+  FWorld.InitObject(sph, @FSphere);
+  sph.Pos := Vec3(FixedFromInt(260), 0, FixedFromInt(0));
+  sph.Rot := Vec3(0, 0, 0);
+  sph.Collidable := True;
+  FWorld.AddObject(sph);
 
   FCam.Pos := Vec3(FixedFromInt(0), FixedFromInt(200), FixedFromInt(-600));
   FCam.Rot := Vec3(0, 0, 0);
@@ -104,17 +117,40 @@ end;
 procedure TWireScreen.Update(const Input: TInpState);
 var
   obj: TS3DObject;
-  rot: TMat3;
+  moveStep: TFixed;
+  rotStep: TFixed;
+  zoomStep: TFixed;
 begin
-  FAngle := FAngle + FixedFromFloat(0.03);
-  obj := FWorld.GetObject(0);
-  obj.Rot.Y := FAngle;
-  FWorld.SetObject(0, obj);
+  rotStep := FixedFromFloat(0.05);
+  if Input.Buttons[BTN_Q].Pressed then
+  begin
+    obj := FWorld.GetObject(0);
+    obj.Rot.Y := obj.Rot.Y - rotStep;
+    FWorld.SetObject(0, obj);
+  end;
+  if Input.Buttons[BTN_E].Pressed then
+  begin
+    obj := FWorld.GetObject(0);
+    obj.Rot.Y := obj.Rot.Y + rotStep;
+    FWorld.SetObject(0, obj);
+  end;
 
-  FCamAngle := FCamAngle + FixedFromFloat(0.02);
-  rot := Mat3RotateY(FCamAngle);
-  FCam.Pos := Mat3MulVec3(rot, Vec3(0, FixedFromInt(200), FixedFromInt(-600)));
+  moveStep := FixedFromInt(12);
+  if Input.Buttons[BTN_LEFT].Pressed then
+    S3DMoveLeft(FWorld, 0, moveStep);
+  if Input.Buttons[BTN_RIGHT].Pressed then
+    S3DMoveRight(FWorld, 0, moveStep);
+
+  zoomStep := FixedFromInt(16);
+  if Input.Buttons[BTN_UP].Pressed then
+    FCam.Pos.Z := FCam.Pos.Z + zoomStep;
+  if Input.Buttons[BTN_DOWN].Pressed then
+    FCam.Pos.Z := FCam.Pos.Z - zoomStep;
+
   CameraLookAt(FCam, Vec3(0, 0, 0));
+
+  obj := FWorld.GetObject(0);
+  FCollisions := Length(obj.Collisions);
 end;
 
 procedure TWireScreen.RenderBasic2D(const R: IBasic2DRender);
@@ -235,8 +271,11 @@ const
   GLYPH_8 : TGlyph = (7, 5, 7, 5, 7);
   GLYPH_9 : TGlyph = (7, 5, 7, 1, 7);
   GLYPH_B : TGlyph = (6, 5, 6, 5, 6);
+  GLYPH_C : TGlyph = (7, 4, 4, 4, 7);
   GLYPH_D : TGlyph = (6, 5, 5, 5, 6);
   GLYPH_F : TGlyph = (7, 4, 6, 4, 4);
+  GLYPH_L : TGlyph = (4, 4, 4, 4, 7);
+  GLYPH_O : TGlyph = (7, 5, 5, 5, 7);
   GLYPH_P : TGlyph = (7, 5, 7, 4, 4);
   GLYPH_S : TGlyph = (7, 4, 7, 1, 7);
   GLYPH_COLON : TGlyph = (0, 2, 0, 2, 0);
@@ -264,8 +303,11 @@ var
       Ord('8'): glyph := GLYPH_8;
       Ord('9'): glyph := GLYPH_9;
       Ord('B'): glyph := GLYPH_B;
+      Ord('C'): glyph := GLYPH_C;
       Ord('D'): glyph := GLYPH_D;
       Ord('F'): glyph := GLYPH_F;
+      Ord('L'): glyph := GLYPH_L;
+      Ord('O'): glyph := GLYPH_O;
       Ord('P'): glyph := GLYPH_P;
       Ord('S'): glyph := GLYPH_S;
       Ord(':'): glyph := GLYPH_COLON;
@@ -284,7 +326,7 @@ var
     end;
   end;
 begin
-  s := 'FPS:' + IntToStr(FFps);
+  s := 'FPS:' + IntToStr(FFps) + ' COL:' + IntToStr(FCollisions);
   if WIRE_PROFILER_HUD then
     s := s + ' B:' + IntToStr(FTimeBuild) + ' D:' + IntToStr(FTimeDraw) +
       ' F:' + IntToStr(FTimeFrame);

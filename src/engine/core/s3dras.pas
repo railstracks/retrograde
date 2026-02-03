@@ -12,7 +12,12 @@ type
     X1, Y1: Integer;
     X2, Y2: Integer;
     X3, Y3: Integer;
+    Z1, Z2, Z3: TFixed;
     Color : Byte;
+    C0, C1, C2: Byte;
+    BaseColor: Byte;
+    UseIntensity: Boolean;
+    I0, I1, I2: TFixed;
   end;
 
   TS3DTriBatch = record

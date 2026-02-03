@@ -4,12 +4,16 @@ unit Palette;
 
 interface
 
+uses
+  S3DCore;
+
 type
   TVgaPalette6  = array[0..255, 0..2] of Byte;
   TVgaPalette32 = array[0..255] of Cardinal;
 
 procedure BuildVgaPalette6(out Pal: TVgaPalette6);
 procedure BuildVgaPalette32(out Pal: TVgaPalette32);
+function ShadeColor(Base: Byte; Intensity: TFixed): Byte;
 
 implementation
 
@@ -73,6 +77,44 @@ begin
     b8 := (Cardinal(pal6[i][2]) * 255) div 63;
     Pal[i] := $FF000000 or (r8 shl 16) or (g8 shl 8) or b8;
   end;
+end;
+
+function ShadeColor(Base: Byte; Intensity: TFixed): Byte;
+var
+  pal6: TVgaPalette6;
+  r, g, b: Int64;
+  qR, qG, qB: Integer;
+begin
+  if Intensity <= 0 then
+    Exit(0);
+  if Intensity >= FP_ONE then
+    Exit(Base);
+
+  BuildVgaPalette6(pal6);
+
+  r := (Int64(pal6[Base][0]) * Intensity) div FP_ONE;
+  g := (Int64(pal6[Base][1]) * Intensity) div FP_ONE;
+  b := (Int64(pal6[Base][2]) * Intensity) div FP_ONE;
+
+  if r < 0 then r := 0;
+  if g < 0 then g := 0;
+  if b < 0 then b := 0;
+  if r > 63 then r := 63;
+  if g > 63 then g := 63;
+  if b > 63 then b := 63;
+
+  qR := (Integer(r) * 5 + 31) div 63;
+  qG := (Integer(g) * 5 + 31) div 63;
+  qB := (Integer(b) * 5 + 31) div 63;
+
+  if qR < 0 then qR := 0;
+  if qR > 5 then qR := 5;
+  if qG < 0 then qG := 0;
+  if qG > 5 then qG := 5;
+  if qB < 0 then qB := 0;
+  if qB > 5 then qB := 5;
+
+  Result := 16 + (qR * 36) + (qG * 6) + qB;
 end;
 
 end.
