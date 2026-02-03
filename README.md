@@ -364,9 +364,12 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Wireframe demo app (`wire3d`) with camera orbit and line batching
 * DOS-optimized line rasterizer with octant batching (wireframe)
 * Solid 3D demo app (`solid3d`) with flat-colored triangle fill
+* Textured 3D demo app (`tex3d`) with PCX texture sampling
 * Solid 3D lighting (ambient + directional Lambert shading with palette ramp; per-mesh radiance)
 * Solid 3D point lights (Lambert + distance falloff)
 * Solid 3D spot lights (cone attenuation)
+* Solid 3D shader modes (unlit/Lambert/Gouraud/Phong)
+* Texture-mapped 3D pipeline (textured batch + textured rasterizer)
 * Swept AABB collision checks via `TS3DWorld.MoveTo`
 * Actor movement helpers (`S3DAct`) with local-axis movement and collision reporting
 * Simple sphere primitive for collision testing (`S3DMeshInitSphere`)
@@ -395,8 +398,7 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Tilemaps
 * UI widgets
 * Software 3D / wireframe mode (full pipeline)
-* Additional shading modes (Gouraud/Phong)
-* Texture-mapped 3D
+* Texture animation + UV transforms
 * Swept mesh collision path (beyond AABB)
 * Optional ASM fast-paths for collision overlap and 3D raster setup
 * Rasterization performance pass (fill + Z-buffer)

@@ -26,6 +26,14 @@ type
     WX1, WY1, WZ1: TFixed;
     WX2, WY2, WZ2: TFixed;
     WX3, WY3, WZ3: TFixed;
+    U1, V1: TFixed;
+    U2, V2: TFixed;
+    U3, V3: TFixed;
+    TexPixels: PByte;
+    TexW: Integer;
+    TexH: Integer;
+    TexStride: Integer;
+    HasTexture: Boolean;
   end;
 
   TS3DTriBatch = record

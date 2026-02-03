@@ -34,6 +34,7 @@ type
     EdgeFaces: array of TS3DEdgeFaces;
     FaceNormals: array of TVec3;
     VertexNormals: array of TVec3;
+    TexCoords: array of TVec2;
     Color    : Byte;
     Radiance : TFixed;
     FaceRadiance: array of TFixed;
@@ -54,6 +55,8 @@ var
 procedure S3DMeshInitCube(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 var
   h: TFixed;
+  i: Integer;
+  u, v: TFixed;
 begin
   h := Size div 2;
 
@@ -85,6 +88,14 @@ begin
   Mesh.Radiance := FP_ONE;
   SetLength(Mesh.FaceRadiance, 0);
 
+  SetLength(Mesh.TexCoords, Length(Mesh.Vertices));
+  for i := 0 to Length(Mesh.Vertices) - 1 do
+  begin
+    u := FixedDiv(Mesh.Vertices[i].X + h, Size);
+    v := FixedDiv(Mesh.Vertices[i].Y + h, Size);
+    Mesh.TexCoords[i] := Vec2(u, v);
+  end;
+
   S3DMeshBuildFaceNormals(Mesh);
   S3DMeshBuildVertexNormals(Mesh);
   S3DMeshBuildEdgeFaces(Mesh);
@@ -93,6 +104,8 @@ end;
 procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 var
   r: TFixed;
+  i: Integer;
+  u, v: TFixed;
 begin
   r := Size div 2;
 
@@ -117,6 +130,14 @@ begin
   Mesh.Color := Color;
   Mesh.Radiance := FP_ONE;
   SetLength(Mesh.FaceRadiance, 0);
+
+  SetLength(Mesh.TexCoords, Length(Mesh.Vertices));
+  for i := 0 to Length(Mesh.Vertices) - 1 do
+  begin
+    u := FixedDiv(Mesh.Vertices[i].X + r, Size);
+    v := FixedDiv(Mesh.Vertices[i].Y + r, Size);
+    Mesh.TexCoords[i] := Vec2(u, v);
+  end;
 
   S3DMeshBuildFaceNormals(Mesh);
   S3DMeshBuildVertexNormals(Mesh);

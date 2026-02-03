@@ -51,4 +51,5 @@ procedure S3DZFillTri(
 ### Notes
 - `S3DZFillTri` fills a triangle into the Z buffer using edge functions.
 - Solid rendering uses Z fill for visibility; wireframe uses line Z checks.
-- Gouraud/Phong rendering stores per-vertex data in `TS3DTri` (colors or normals/positions) for per-pixel shading.
+- Gouraud/Phong rendering stores per-vertex data in `TS3DTri` (intensities or normals/positions) for per-pixel shading.
+- Textured rendering adds per-vertex UVs and raw texture pointers in `TS3DTri` (see `reference/3d-texture.md`).

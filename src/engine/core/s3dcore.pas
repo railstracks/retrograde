@@ -14,6 +14,10 @@ type
     X, Y, Z: TFixed;
   end;
 
+  TVec2 = record
+    U, V: TFixed;
+  end;
+
   TAABB = record
     Min: TVec3;
     Max: TVec3;
@@ -47,6 +51,7 @@ function FixedDiv(A, B: TFixed): TFixed; inline;
 
 function S3DRect(X, Y, W, H: Integer): TWRect;
 function Vec3(X, Y, Z: TFixed): TVec3; inline;
+function Vec2(U, V: TFixed): TVec2; inline;
 function Vec3Add(const A, B: TVec3): TVec3; inline;
 function Vec3Sub(const A, B: TVec3): TVec3; inline;
 function Vec3Scale(const V: TVec3; S: TFixed): TVec3; inline;
@@ -121,6 +126,12 @@ begin
   Result.X := X;
   Result.Y := Y;
   Result.Z := Z;
+end;
+
+function Vec2(U, V: TFixed): TVec2; inline;
+begin
+  Result.U := U;
+  Result.V := V;
 end;
 
 function Vec3Add(const A, B: TVec3): TVec3; inline;

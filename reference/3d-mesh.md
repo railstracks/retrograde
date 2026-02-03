@@ -19,11 +19,23 @@ procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 
 ```pascal
 procedure S3DMeshBuildFaceNormals(var Mesh: TS3DMesh);
+procedure S3DMeshBuildVertexNormals(var Mesh: TS3DMesh);
 procedure S3DMeshBuildEdgeFaces(var Mesh: TS3DMesh);
 procedure S3DMeshBounds(const Mesh: TS3DMesh; out Bounds: TAABB);
 ```
 
 ### Descriptions
 - **S3DMeshBuildFaceNormals**: Generates per-face normals (normalized).
+- **S3DMeshBuildVertexNormals**: Generates per-vertex normals by averaging adjacent faces.
 - **S3DMeshBuildEdgeFaces**: Generates edge adjacency info for wireframe culling.
 - **S3DMeshBounds**: Computes AABB of mesh vertices.
+
+## Texture coordinates
+
+Meshes may include per-vertex UVs for textured rendering:
+
+```pascal
+TexCoords: array of TVec2;
+```
+
+Cube and sphere builders fill basic UVs; custom meshes should supply their own.

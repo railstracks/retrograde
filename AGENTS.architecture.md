@@ -19,18 +19,18 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 - Documentation: 9
 - Repository map: 35
 - Entry points and lifecycle: 51
-- Engine state: 76
-- Logging: 88
-- Sound system: 93
-- Screen system: 116
-- Rendering system: 135
-- Input system: 233
-- Platform layer: 273
-- Application screens: 280
-- Runtime flow (current): 295
-- Known limitations: 313
-- Planned architecture: 320
-- Extension guidelines: 337
+- Engine state: 77
+- Logging: 89
+- Sound system: 94
+- Screen system: 117
+- Rendering system: 136
+- Input system: 238
+- Platform layer: 278
+- Application screens: 285
+- Runtime flow (current): 304
+- Known limitations: 322
+- Planned architecture: 329
+- Extension guidelines: 346
 
 ## Repository map
 
@@ -53,6 +53,7 @@ src/
 - `src/app/bin/svga2d.pas` is the main SVGA demo entry. It calls `EngineRun(@AppSVGA)`.
 - `src/app/bin/wire3d.pas` is the wireframe spike entry. It calls `EngineRun(@AppWire)`.
 - `src/app/bin/solid3d.pas` is the solid 3D spike entry. It calls `EngineRun(@AppSolid)`.
+- `src/app/bin/tex3d.pas` is the textured 3D spike entry. It calls `EngineRun(@AppTex)`.
 - `src/app/bin/cga2d.pas` is the CGA Basic2D test entry. It calls `EngineRun(@AppCGA)`.
 - `src/app/bin/ega2d.pas` is the EGA Basic2D test entry. It calls `EngineRun(@AppEGA)`.
 - `src/app/bin/vga2d.pas` is the VGA Basic2D test entry. It calls `EngineRun(@AppVGA)`.
@@ -196,7 +197,7 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/render/tex2d.pas` (`TTexture2D`)
   - `src/engine/render/pcx.pas` (8-bit PCX loader, palette-mapped to VGA 256)
   - `src/engine/render/sprite2d.pas` (`TSprite2D` with optional transparent keying and named animations)
-- Experimental wireframe spike (not yet integrated into the main render mode):
+- Software 3D pipeline (wireframe/solid/textured; not yet integrated into the main render mode):
   - `src/engine/core/s3dcore.pas` (fixed-point Vec3/Mat3/Mat4 helpers + camera)
   - `src/engine/core/s3dworld.pas` + `src/engine/core/s3dmesh.pas`
     - `TS3DWorld` stores ambient/directional lights for flat shading
@@ -207,8 +208,10 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/core/s3s_flat.pas` implements flat Lambert shading (ambient + directional + point + palette ramp)
   - `src/engine/core/s3s_unlt.pas` implements unlit shading (mesh color only)
   - `src/engine/core/s3dsol.pas` builds triangle batches for solid rendering and calls the active shader
+  - `src/engine/core/s3dtex.pas` builds textured triangle batches with UVs and lighting modes
   - `src/engine/render/rendf3d.pas` fills flat-colored triangles with Z testing
     - `TS3DMesh` carries triangle faces and edge→face adjacency for wire culling.
+  - `src/engine/render/rendt3d.pas` fills textured triangles with UV sampling and lighting
   - `src/engine/core/s3dras.pas` (software Z-buffer and triangle depth fill; used by solid modes later)
   - `src/engine/core/s3dwf.pas` + `src/engine/core/s3dbat.pas`
     - `BuildWireBatch` emits line batches only when any adjacent face is front-facing.
@@ -216,6 +219,8 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/render/rendw3d.pas` (line renderer using Basic2D; octant-batched lines via `LineAsm` on DOS)
   - `src/engine/render/lineasm.pas` (GO32V2 line rasterizer with octant-specific loops)
   - `src/app/screens/scrwire.pas` + `src/app/wireapp.pas` (wireframe camera + line batch draw)
+  - `src/app/screens/scrsolid.pas` + `src/app/solidapp.pas` (solid fill demo)
+  - `src/app/screens/scrtex.pas` + `src/app/texapp.pas` (textured demo)
 
 Protected-mode VGA detail:
 - In GO32V2, VGA memory cannot be accessed via a normal pointer. `TVGABackend` uses an absolute segment mapping at `$A000:0000`.
@@ -284,12 +289,16 @@ Protected-mode VGA detail:
   - Uses edge-triggered input for switching
 - `src/app/cgaapp.pas`, `src/app/egaapp.pas`, and `src/app/vgaapp.pas` run a single Basic2D demo screen.
 - `src/app/wireapp.pas` runs the wireframe spike binary with a single screen.
+- `src/app/solidapp.pas` runs the solid 3D demo.
+- `src/app/texapp.pas` runs the textured 3D demo.
 - `src/app/screens/scrcalib.pas` is a Basic2D calibration UI:
   - Axis focus and calibration tracking in Basic2D
   - Slider bars with focal markers for axis values
 - `src/app/screens/scrdem2d.pas` demonstrates Basic2D rendering:
   - Tileable PCX background, sprite blit, crosshair, and overlay
 - `src/app/screens/scrwire.pas` demonstrates the wireframe spike (camera + line batch + Basic2D line draw).
+- `src/app/screens/scrsolid.pas` demonstrates the solid fill pipeline (tri batches + Z).
+- `src/app/screens/scrtex.pas` demonstrates the textured pipeline (UVs + textured raster).
 - `src/app/screens/scrpcs.pas` demonstrates the PC speaker text demo.
 
 ## Runtime flow (current)
