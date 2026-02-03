@@ -20,7 +20,7 @@ uses
   Math;
 
 type
-  TSolidShaderMode = (smUnlit, smLambert, smGouraud);
+  TSolidShaderMode = (smUnlit, smLambert, smGouraud, smPhong);
 
   TSolidScreen = class(TScreen)
   private
@@ -137,7 +137,8 @@ begin
       case FShaderMode of
         smUnlit: FShaderMode := smLambert;
         smLambert: FShaderMode := smGouraud;
-        smGouraud: FShaderMode := smUnlit;
+        smGouraud: FShaderMode := smPhong;
+        smPhong: FShaderMode := smUnlit;
       end;
       FShaderHeld := True;
     end;
@@ -165,6 +166,7 @@ const
   GLYPH_0: array[0..4] of Byte = (7, 5, 5, 5, 7);
   GLYPH_1: array[0..4] of Byte = (2, 6, 2, 2, 7);
   GLYPH_2: array[0..4] of Byte = (7, 1, 7, 4, 7);
+  GLYPH_3: array[0..4] of Byte = (7, 1, 7, 1, 7);
   GLYPH_SPACE: array[0..4] of Byte = (0, 0, 0, 0, 0);
 
   procedure DrawChar(C: Char; X0, Y0: Integer; Color: Byte);
@@ -179,6 +181,7 @@ const
       '0': glyph := GLYPH_0;
       '1': glyph := GLYPH_1;
       '2': glyph := GLYPH_2;
+      '3': glyph := GLYPH_3;
       ' ': glyph := GLYPH_SPACE;
     else
       glyph := GLYPH_SPACE;
@@ -201,6 +204,7 @@ begin
     FCam.Fov := FixedFromInt(w div 2);
 
   R.Clear(0);
+  FRenderer.SetLighting(FWorld);
   case FShaderMode of
     smUnlit:
       BuildSolidBatch(FCam, FWorld, FBatch, @S3DShadeUnlit);
@@ -208,6 +212,8 @@ begin
       BuildSolidBatch(FCam, FWorld, FBatch, @S3DShadeFlat);
     smGouraud:
       BuildSolidBatchGouraud(FCam, FWorld, FBatch, @S3DShadeVertexIntensity);
+    smPhong:
+      BuildSolidBatchPhong(FCam, FWorld, FBatch);
   end;
   FRenderer.Draw(R, FBatch);
 
@@ -215,6 +221,7 @@ begin
     smUnlit: s := 'SHD:0';
     smLambert: s := 'SHD:1';
     smGouraud: s := 'SHD:2';
+    smPhong: s := 'SHD:3';
   end;
   x := 6;
   y := 6;

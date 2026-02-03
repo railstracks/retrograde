@@ -64,6 +64,7 @@ function S3DShadeFlat(
 - **S3DShadeFlat**: Lambert + ambient/directional/point lights + palette ramp.
 - **S3DShadeVertexFlat**: Per-vertex Lambert (returns a palette index).
 - **S3DShadeVertexIntensity**: Per-vertex Lambert returning intensity (0..FP_ONE).
+- **Phong**: Per-pixel normal interpolation with full lighting (ambient/directional/point/spot).
 
 ## Usage
 
@@ -84,6 +85,12 @@ procedure BuildSolidBatchGouraud(
   const World: TS3DWorld;
   var Batch: TS3DTriBatch;
   ShadeVertex: TS3DVertexIntensityProc
+);
+
+procedure BuildSolidBatchPhong(
+  const Cam: TCamera3D;
+  const World: TS3DWorld;
+  var Batch: TS3DTriBatch
 );
 
 function S3DShadeVertexIntensity(

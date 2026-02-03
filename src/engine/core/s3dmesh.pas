@@ -33,6 +33,7 @@ type
     Faces    : array of TS3DFace;
     EdgeFaces: array of TS3DEdgeFaces;
     FaceNormals: array of TVec3;
+    VertexNormals: array of TVec3;
     Color    : Byte;
     Radiance : TFixed;
     FaceRadiance: array of TFixed;
@@ -41,6 +42,7 @@ type
 procedure S3DMeshInitCube(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 procedure S3DMeshBuildFaceNormals(var Mesh: TS3DMesh);
+procedure S3DMeshBuildVertexNormals(var Mesh: TS3DMesh);
 procedure S3DMeshBuildEdgeFaces(var Mesh: TS3DMesh);
 procedure S3DMeshBounds(const Mesh: TS3DMesh; out Bounds: TAABB);
 
@@ -84,6 +86,7 @@ begin
   SetLength(Mesh.FaceRadiance, 0);
 
   S3DMeshBuildFaceNormals(Mesh);
+  S3DMeshBuildVertexNormals(Mesh);
   S3DMeshBuildEdgeFaces(Mesh);
 end;
 
@@ -116,6 +119,7 @@ begin
   SetLength(Mesh.FaceRadiance, 0);
 
   S3DMeshBuildFaceNormals(Mesh);
+  S3DMeshBuildVertexNormals(Mesh);
   S3DMeshBuildEdgeFaces(Mesh);
 end;
 
@@ -171,6 +175,40 @@ begin
     end;
     Mesh.FaceNormals[f] := Vec3Normalize(Vec3(TFixed(nx), TFixed(ny), TFixed(nz)));
   end;
+end;
+
+procedure S3DMeshBuildVertexNormals(var Mesh: TS3DMesh);
+var
+  i, f: Integer;
+  n: TVec3;
+  vIdx: Integer;
+begin
+  if Length(Mesh.Vertices) = 0 then
+  begin
+    SetLength(Mesh.VertexNormals, 0);
+    Exit;
+  end;
+
+  if Length(Mesh.FaceNormals) <> Length(Mesh.Faces) then
+    S3DMeshBuildFaceNormals(Mesh);
+
+  SetLength(Mesh.VertexNormals, Length(Mesh.Vertices));
+  for i := 0 to Length(Mesh.VertexNormals) - 1 do
+    Mesh.VertexNormals[i] := Vec3(0, 0, 0);
+
+  for f := 0 to Length(Mesh.Faces) - 1 do
+  begin
+    n := Mesh.FaceNormals[f];
+    vIdx := Mesh.Faces[f].V0;
+    Mesh.VertexNormals[vIdx] := Vec3Add(Mesh.VertexNormals[vIdx], n);
+    vIdx := Mesh.Faces[f].V1;
+    Mesh.VertexNormals[vIdx] := Vec3Add(Mesh.VertexNormals[vIdx], n);
+    vIdx := Mesh.Faces[f].V2;
+    Mesh.VertexNormals[vIdx] := Vec3Add(Mesh.VertexNormals[vIdx], n);
+  end;
+
+  for i := 0 to Length(Mesh.VertexNormals) - 1 do
+    Mesh.VertexNormals[i] := Vec3Normalize(Mesh.VertexNormals[i]);
 end;
 
 procedure S3DMeshBuildEdgeFaces(var Mesh: TS3DMesh);

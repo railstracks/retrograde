@@ -18,6 +18,14 @@ type
     BaseColor: Byte;
     UseIntensity: Boolean;
     I0, I1, I2: TFixed;
+    UsePhong: Boolean;
+    Radiance: TFixed;
+    NX1, NY1, NZ1: TFixed;
+    NX2, NY2, NZ2: TFixed;
+    NX3, NY3, NZ3: TFixed;
+    WX1, WY1, WZ1: TFixed;
+    WX2, WY2, WZ2: TFixed;
+    WX3, WY3, WZ3: TFixed;
   end;
 
   TS3DTriBatch = record
