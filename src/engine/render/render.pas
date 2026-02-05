@@ -105,6 +105,25 @@ type
     procedure Shutdown;
   end;
 
+{ ===============================
+  Optional perf hooks
+  =============================== }
+
+type
+  TRenderHook = procedure;
+
+procedure SetZClearHooks(OnStart, OnEnd: TRenderHook);
+
+var
+  RenderZClearStartHook: TRenderHook = nil;
+  RenderZClearEndHook: TRenderHook = nil;
+
 implementation
+
+procedure SetZClearHooks(OnStart, OnEnd: TRenderHook);
+begin
+  RenderZClearStartHook := OnStart;
+  RenderZClearEndHook := OnEnd;
+end;
 
 end.

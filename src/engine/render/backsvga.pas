@@ -168,14 +168,19 @@ var
   bank    : LongInt;
   bankOff : LongInt;
   chunk   : LongInt;
-  dst     : PByte;
+  lastBank: LongInt;
 begin
+  lastBank := -1;
   while Count > 0 do
   begin
     bank    := Offset div BankSizeBytes;
     bankOff := Offset mod BankSizeBytes;
 
-    VbeSetBank(bank);
+    if bank <> lastBank then
+    begin
+      VbeSetBank(bank);
+      lastBank := bank;
+    end;
 
     chunk := BankSizeBytes - bankOff;
     if chunk > Count then

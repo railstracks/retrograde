@@ -8,6 +8,7 @@ uses
   Screen,
   InpState,
   Render,
+  AppPerf,
   S3DCore,
   S3DWorld,
   S3DAct,
@@ -215,22 +216,12 @@ begin
     smPhong:
       BuildSolidBatchPhong(FCam, FWorld, FBatch);
   end;
+  PerfMarkBuild;
+  PerfMarkRasterStart;
   FRenderer.Draw(R, FBatch);
+  PerfMarkRasterEnd;
 
-  case FShaderMode of
-    smUnlit: s := 'SHD:0';
-    smLambert: s := 'SHD:1';
-    smGouraud: s := 'SHD:2';
-    smPhong: s := 'SHD:3';
-  end;
-  x := 6;
-  y := 6;
-  for row := 1 to Length(s) do
-  begin
-    ch := s[row];
-    DrawChar(ch, x, y, 15);
-    Inc(x, 8);
-  end;
+  { shader HUD removed }
 end;
 
 end.

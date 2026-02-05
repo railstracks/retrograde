@@ -24,13 +24,13 @@ Retrograde is a small, explicit, retro-style engine with two active render pipel
 - Sound system: 94
 - Screen system: 117
 - Rendering system: 136
-- Input system: 238
-- Platform layer: 278
-- Application screens: 285
-- Runtime flow (current): 304
-- Known limitations: 322
-- Planned architecture: 329
-- Extension guidelines: 346
+- Input system: 241
+- Platform layer: 281
+- Application screens: 288
+- Runtime flow (current): 307
+- Known limitations: 325
+- Planned architecture: 332
+- Extension guidelines: 349
 
 ## Repository map
 
@@ -176,12 +176,13 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - Adds `Blit`, `BlitTransparent`, and `Tile`
 - Backend: `src/engine/render/backvga.pas` (`TVGABackend`)
   - DOS Mode 13h
-  - Copies the surface to VGA memory
+  - Copies the surface to VGA memory (bulk `Move` for full-frame blits)
 - Backend: `src/engine/render/backsvga.pas` (`TSVGABackend`)
   - VBE mode 640x480x8 preferred, 640x400x8 fallback
   - 2x upscale from 320x200 when using the default surface; scale=1 when the surface matches the mode
   - VBE calls use a persistent DOS buffer (`global_dos_alloc`) via `EnsureVbeDosBuffer`
   - `Registers` is zeroed before every BIOS interrupt
+  - Bank switching in `WriteVRAM` caches the last bank to avoid redundant `VbeSetBank` calls
 - Backend: `src/engine/render/backcga.pas` (`TCGABackend`)
   - DOS Mode 04h, 320x200x2 (4-color)
   - CGA palette set to cyan/magenta/white (bright)
@@ -207,7 +208,9 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - `src/engine/core/s3shade.pas` defines the shader function type
   - `src/engine/core/s3s_flat.pas` implements flat Lambert shading (ambient + directional + point + palette ramp)
   - `src/engine/core/s3s_unlt.pas` implements unlit shading (mesh color only)
-  - `src/engine/core/s3dsol.pas` builds triangle batches for solid rendering and calls the active shader
+- `src/engine/core/s3dsol.pas` builds triangle batches for solid rendering and calls the active shader
+- `src/engine/core/s3dras.pas` uses a stamped Z-buffer clear (lazy clear per frame) to avoid full-frame fills
+  - `src/engine/render/spanasm.pas` provides GO32V2 ASM span loops for Z+fill/blit/shade ramp
   - `src/engine/core/s3dtex.pas` builds textured triangle batches with UVs and lighting modes
   - `src/engine/render/rendf3d.pas` fills flat-colored triangles with Z testing
     - `TS3DMesh` carries triangle faces and edge→face adjacency for wire culling.

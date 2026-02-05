@@ -28,7 +28,8 @@ implementation
 
 {$IFDEF GO32V2}
 uses
-  Dos;
+  Dos,
+  Go32;
 
 type
   TVGAMemory = array[0..(320*200)-1] of Byte;
@@ -118,15 +119,15 @@ end;
 procedure TVGABackend.Present;
 {$IFDEF GO32V2}
 var
-  i : LongInt;
+  bytes: LongInt;
 {$ENDIF}
 begin
 {$IFDEF GO32V2}
 
   if GetBasic2DVSyncEnabled then
     WaitVSync;
-  for i := 0 to (VGA_WIDTH * VGA_HEIGHT) - 1 do
-    VGAMem[i] := FSurface.Pixels[i];
+  bytes := VGA_WIDTH * VGA_HEIGHT;
+  dosmemput(VGA_SEGMENT, 0, FSurface.Pixels[0], bytes);
 
 {$ELSE}
   { Linux stub: no VGA backend }

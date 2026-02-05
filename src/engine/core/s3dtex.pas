@@ -11,7 +11,8 @@ uses
   S3DRas,
   S3S_Flat,
   Tex2D,
-  Render;
+  Render,
+  Math;
 
 type
   TTexShadeMode = (tsUnlit, tsLambert, tsGouraud, tsPhong);
@@ -19,7 +20,7 @@ type
 procedure BuildTexturedBatch(
   const Cam: TCamera3D;
   const World: TS3DWorld;
-  const Tex: TTexture2D;
+  const TexList: array of TTexture2D;
   Mode: TTexShadeMode;
   var Batch: TS3DTriBatch
 );
@@ -84,7 +85,7 @@ end;
 procedure BuildTexturedBatch(
   const Cam: TCamera3D;
   const World: TS3DWorld;
-  const Tex: TTexture2D;
+  const TexList: array of TTexture2D;
   Mode: TTexShadeMode;
   var Batch: TS3DTriBatch
 );
@@ -113,18 +114,50 @@ var
   idx0, idx1, idx2: Integer;
   texRaw: TRawSurface;
   texOk: Boolean;
+  texIndex: Integer;
+  texPtr: TTexture2D;
+  faceScale, faceOffset: TVec2;
+  faceRot: TFixed;
+  uv: TVec2;
+  c, s: TFixed;
+  a: Double;
+  pivot: TFixed;
   intensity: TFixed;
   nWorld0, nWorld1, nWorld2: TVec3;
+  useRot: Boolean;
+  useScale: Boolean;
+
+  function ApplyUV(const InUV: TVec2): TVec2;
+  var
+    uu, vv: TFixed;
+  begin
+    uu := InUV.U;
+    vv := InUV.V;
+    if useScale then
+    begin
+      uu := FixedMul(uu, faceScale.U);
+      vv := FixedMul(vv, faceScale.V);
+    end;
+    uu := uu - pivot;
+    vv := vv - pivot;
+    if useRot then
+    begin
+      Result.U := FixedMul(uu, c) - FixedMul(vv, s);
+      Result.V := FixedMul(uu, s) + FixedMul(vv, c);
+      uu := Result.U;
+      vv := Result.V;
+    end;
+    Result.U := uu + pivot + faceOffset.U;
+    Result.V := vv + pivot + faceOffset.V;
+  end;
 begin
   S3DTriBatchClear(Batch);
-  if (Cam = nil) or (Tex = nil) then
+  if (Cam = nil) or (Length(TexList) = 0) then
     Exit;
   if (Cam.Viewport.W <= 0) or (Cam.Viewport.H <= 0) then
     Exit;
 
-  texRaw := Tex.Raw;
-  texOk := (texRaw.Pixels <> nil) and (texRaw.Width > 0) and (texRaw.Height > 0);
-  if not texOk then
+  if TexList[0] = nil then
     Exit;
 
   for i := 0 to World.Count - 1 do
@@ -148,6 +181,7 @@ begin
       fov := FixedFromInt(Cam.Viewport.W div 2);
     centerX := Cam.Viewport.X + (Cam.Viewport.W div 2);
     centerY := Cam.Viewport.Y + (Cam.Viewport.H div 2);
+    pivot := FP_ONE div 2;
 
     EnsureVec3Len(CacheVerts, Length(mesh^.Vertices));
     EnsureVec3Len(CacheCamVerts, Length(mesh^.Vertices));
@@ -236,12 +270,45 @@ begin
       tri.Y3 := CacheProjY[idx2];
       tri.Z3 := v2.Z;
 
-      tri.U1 := mesh^.TexCoords[idx0].U;
-      tri.V1 := mesh^.TexCoords[idx0].V;
-      tri.U2 := mesh^.TexCoords[idx1].U;
-      tri.V2 := mesh^.TexCoords[idx1].V;
-      tri.U3 := mesh^.TexCoords[idx2].U;
-      tri.V3 := mesh^.TexCoords[idx2].V;
+      texIndex := 0;
+      if Length(mesh^.FaceTex) = Length(mesh^.Faces) then
+        texIndex := mesh^.FaceTex[f];
+      if (texIndex < 0) or (texIndex >= Length(TexList)) or (TexList[texIndex] = nil) then
+        texIndex := 0;
+      texPtr := TexList[texIndex];
+      texRaw := texPtr.Raw;
+      texOk := (texRaw.Pixels <> nil) and (texRaw.Width > 0) and (texRaw.Height > 0);
+      if not texOk then
+        Continue;
+
+      faceScale := Vec2(FP_ONE, FP_ONE);
+      faceOffset := Vec2(0, 0);
+      faceRot := 0;
+      if Length(mesh^.FaceUVScale) = Length(mesh^.Faces) then
+        faceScale := mesh^.FaceUVScale[f];
+      if Length(mesh^.FaceUVOffset) = Length(mesh^.Faces) then
+        faceOffset := mesh^.FaceUVOffset[f];
+      if Length(mesh^.FaceUVRot) = Length(mesh^.Faces) then
+        faceRot := mesh^.FaceUVRot[f];
+
+      useScale := (faceScale.U <> FP_ONE) or (faceScale.V <> FP_ONE);
+      useRot := faceRot <> 0;
+      if useRot then
+      begin
+        a := faceRot / FP_ONE;
+        c := FixedFromFloat(Cos(a));
+        s := FixedFromFloat(Sin(a));
+      end;
+
+      uv := ApplyUV(mesh^.TexCoords[idx0]);
+      tri.U1 := uv.U;
+      tri.V1 := uv.V;
+      uv := ApplyUV(mesh^.TexCoords[idx1]);
+      tri.U2 := uv.U;
+      tri.V2 := uv.V;
+      uv := ApplyUV(mesh^.TexCoords[idx2]);
+      tri.U3 := uv.U;
+      tri.V3 := uv.V;
 
       tri.TexPixels := texRaw.Pixels;
       tri.TexW := texRaw.Width;

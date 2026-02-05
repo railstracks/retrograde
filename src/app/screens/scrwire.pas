@@ -10,6 +10,7 @@ uses
   InpState,
   Render,
   SysUtils,
+  AppPerf,
   S3DCore,
   S3DWorld,
   S3DAct,
@@ -185,6 +186,7 @@ begin
     t0 := GetTickCount64;
   R.Clear(0);
   BuildWireBatch(FCam, FWorld, FBatch, FWireStats);
+  PerfMarkBuild;
   if WIRE_PROFILER_HUD then
     t1 := GetTickCount64;
   if not FLoggedBatch then
@@ -240,7 +242,9 @@ begin
       LogMsg('ScrWire: batch empty');
     FLoggedBatch := True;
   end;
+  PerfMarkRasterStart;
   FRenderer.Draw(R, FBatch);
+  PerfMarkRasterEnd;
   if WIRE_PROFILER_HUD then
   begin
     t2 := GetTickCount64;

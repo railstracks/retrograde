@@ -16,6 +16,13 @@ procedure PerfFrameStart;
 procedure PerfMarkInput;
 procedure PerfMarkUpdate;
 procedure PerfMarkRender;
+procedure PerfMarkBuild;
+procedure PerfMarkRasterStart;
+procedure PerfMarkRasterEnd;
+procedure PerfMarkPresentStart;
+procedure PerfMarkPresentEnd;
+procedure PerfMarkZClearStart;
+procedure PerfMarkZClearEnd;
 procedure PerfFrameEnd;
 
 procedure PerfDraw(const R: IBasic2DRender);
@@ -57,6 +64,9 @@ const
   GLYPH_7 : TGlyph = (7, 1, 2, 2, 2);
   GLYPH_8 : TGlyph = (7, 5, 7, 5, 7);
   GLYPH_9 : TGlyph = (7, 5, 7, 1, 7);
+  GLYPH_A : TGlyph = (2, 5, 7, 5, 5);
+  GLYPH_B : TGlyph = (6, 5, 6, 5, 6);
+  GLYPH_C : TGlyph = (3, 4, 4, 4, 3);
   GLYPH_F : TGlyph = (7, 4, 6, 4, 4);
   GLYPH_P : TGlyph = (7, 5, 7, 4, 4);
   GLYPH_S : TGlyph = (7, 4, 7, 1, 7);
@@ -68,6 +78,7 @@ const
   GLYPH_L : TGlyph = (4, 4, 4, 4, 7);
   GLYPH_T : TGlyph = (7, 2, 2, 2, 2);
   GLYPH_O : TGlyph = (7, 5, 5, 5, 7);
+  GLYPH_Z : TGlyph = (7, 1, 2, 4, 7);
   GLYPH_SPACE : TGlyph = (0, 0, 0, 0, 0);
 
 var
@@ -80,6 +91,13 @@ var
   RenderTick     : QWord = 0;
   FrameEndTick   : QWord = 0;
   SoundStartTick : QWord = 0;
+  BuildTick      : QWord = 0;
+  RasterStartTick: QWord = 0;
+  RasterEndTick  : QWord = 0;
+  PresentStartTick: QWord = 0;
+  PresentEndTick  : QWord = 0;
+  ZClearStartTick : QWord = 0;
+  ZClearEndTick   : QWord = 0;
 
   LastInputMs  : Integer = 0;
   LastUpdateMs : Integer = 0;
@@ -88,6 +106,10 @@ var
   LastTotalMs  : Integer = 0;
   LastFps      : Integer = 0;
   LastSoundMs  : Integer = 0;
+  LastBuildMs  : Integer = 0;
+  LastRasterMs : Integer = 0;
+  LastPresentMs: Integer = 0;
+  LastZClearMs : Integer = 0;
 
   FpsAccumUs     : QWord = 0;
   FpsAccumFrames : Integer = 0;
@@ -156,11 +178,25 @@ begin
     SetSoundUpdateHooks(nil, nil);
 
   if Enabled then
+    SetPresentHooks(@PerfMarkPresentStart, @PerfMarkPresentEnd)
+  else
+    SetPresentHooks(nil, nil);
+
+  if Enabled then
+    SetZClearHooks(@PerfMarkZClearStart, @PerfMarkZClearEnd)
+  else
+    SetZClearHooks(nil, nil);
+
+  if Enabled then
   begin
     FpsAccumUs := 0;
     FpsAccumFrames := 0;
     LastFps := 0;
     LastSoundMs := 0;
+    LastBuildMs := 0;
+    LastRasterMs := 0;
+    LastPresentMs := 0;
+    LastZClearMs := 0;
   end;
 end;
 
@@ -199,6 +235,13 @@ begin
   InputTick := FrameStartTick;
   UpdateTick := FrameStartTick;
   RenderTick := FrameStartTick;
+  BuildTick := FrameStartTick;
+  RasterStartTick := FrameStartTick;
+  RasterEndTick := FrameStartTick;
+  PresentStartTick := FrameStartTick;
+  PresentEndTick := FrameStartTick;
+  ZClearStartTick := FrameStartTick;
+  ZClearEndTick := FrameStartTick;
 end;
 
 procedure PerfMarkInput;
@@ -222,6 +265,55 @@ begin
   RenderTick := GetPerfTimeUs;
 end;
 
+procedure PerfMarkBuild;
+begin
+  if not PerfEnabled then
+    Exit;
+  BuildTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkRasterStart;
+begin
+  if not PerfEnabled then
+    Exit;
+  RasterStartTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkRasterEnd;
+begin
+  if not PerfEnabled then
+    Exit;
+  RasterEndTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkPresentStart;
+begin
+  if not PerfEnabled then
+    Exit;
+  PresentStartTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkPresentEnd;
+begin
+  if not PerfEnabled then
+    Exit;
+  PresentEndTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkZClearStart;
+begin
+  if not PerfEnabled then
+    Exit;
+  ZClearStartTick := GetPerfTimeUs;
+end;
+
+procedure PerfMarkZClearEnd;
+begin
+  if not PerfEnabled then
+    Exit;
+  ZClearEndTick := GetPerfTimeUs;
+end;
+
 procedure PerfFrameEnd;
 var
   totalUs : QWord;
@@ -235,6 +327,22 @@ begin
   LastRenderMs := Integer((RenderTick - UpdateTick + 500) div 1000);
   LastSleepMs := Integer((FrameEndTick - RenderTick + 500) div 1000);
   LastTotalMs := Integer((FrameEndTick - FrameStartTick + 500) div 1000);
+  if BuildTick > UpdateTick then
+    LastBuildMs := Integer((BuildTick - UpdateTick + 500) div 1000)
+  else
+    LastBuildMs := 0;
+  if RasterEndTick > RasterStartTick then
+    LastRasterMs := Integer((RasterEndTick - RasterStartTick + 500) div 1000)
+  else
+    LastRasterMs := 0;
+  if PresentEndTick > PresentStartTick then
+    LastPresentMs := Integer((PresentEndTick - PresentStartTick + 500) div 1000)
+  else
+    LastPresentMs := 0;
+  if ZClearEndTick > ZClearStartTick then
+    LastZClearMs := Integer((ZClearEndTick - ZClearStartTick + 500) div 1000)
+  else
+    LastZClearMs := 0;
 
   totalUs := FrameEndTick - FrameStartTick;
   if totalUs > 0 then
@@ -276,6 +384,9 @@ begin
     Ord('7'): glyph := GLYPH_7;
     Ord('8'): glyph := GLYPH_8;
     Ord('9'): glyph := GLYPH_9;
+    Ord('A'): glyph := GLYPH_A;
+    Ord('B'): glyph := GLYPH_B;
+    Ord('C'): glyph := GLYPH_C;
     Ord('F'): glyph := GLYPH_F;
     Ord('P'): glyph := GLYPH_P;
     Ord('S'): glyph := GLYPH_S;
@@ -287,6 +398,7 @@ begin
     Ord('L'): glyph := GLYPH_L;
     Ord('T'): glyph := GLYPH_T;
     Ord('O'): glyph := GLYPH_O;
+    Ord('Z'): glyph := GLYPH_Z;
     Ord(' '): glyph := GLYPH_SPACE;
   else
     glyph := GLYPH_SPACE;
@@ -396,6 +508,14 @@ begin
   DrawLabelValue(R, x, y, 'IN', LastInputMs);
   Inc(y, step);
   DrawLabelValue(R, x, y, 'UP', LastUpdateMs);
+  Inc(y, step);
+  DrawLabelValue(R, x, y, 'BL', LastBuildMs);
+  Inc(y, step);
+  DrawLabelValue(R, x, y, 'ZC', LastZClearMs);
+  Inc(y, step);
+  DrawLabelValue(R, x, y, 'RA', LastRasterMs);
+  Inc(y, step);
+  DrawLabelValue(R, x, y, 'PR', LastPresentMs);
   Inc(y, step);
   DrawLabelValue(R, x, y, 'RD', LastRenderMs);
   Inc(y, step);

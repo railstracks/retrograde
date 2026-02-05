@@ -8,6 +8,7 @@ uses
   SysUtils,
   Render,
   Palette,
+  SpanAsm,
   S3DCore,
   S3DWorld,
   S3DRas;
@@ -34,7 +35,11 @@ end;
 
 procedure TFill3DRenderer.ClearZ;
 begin
+  if Assigned(RenderZClearStartHook) then
+    RenderZClearStartHook;
   S3DZClear(FZB, High(TFixed));
+  if Assigned(RenderZClearEndHook) then
+    RenderZClearEndHook;
 end;
 
 procedure TFill3DRenderer.SetLighting(const World: TS3DWorld);
@@ -49,8 +54,8 @@ var
   idxs: array of Integer;
   j: Integer;
   key: Integer;
-  keyMinY, keyMaxY: Integer;
-  cmpMinY, cmpMaxY: Integer;
+  keyMinY: Integer;
+  cmpMinY: Integer;
   rawRender: IRaw2DRender;
   raw: TRawSurface;
   rawPixels: PByte;
@@ -198,12 +203,26 @@ var
     area, w0, w1, w2: Int64;
     x, y: Integer;
     z: TFixed;
-    idx: Integer;
+    zStartRow: TFixed;
+    zStepX, zStepY: TFixed;
+    zVal: TFixed;
     znum: Int64;
     cval: Byte;
     w0Start, w1Start, w2Start: Int64;
     w0StepX, w1StepX, w2StepX: Int64;
     w0StepY, w1StepY, w2StepY: Int64;
+    w0End, w1End, w2End: Int64;
+    minW0, maxW0, minW1, maxW1, minW2, maxW2: Int64;
+    s0, s1, s2: Integer;
+    rowPtr: PByte;
+    zPtr: ^TFixed;
+    stampPtr: PCardinal;
+    allInside: Boolean;
+    flatColor: Byte;
+    shadeRow: PByte;
+    iStart, iStepX: TFixed;
+    levelStart, levelStep: TFixed;
+    inum: Int64;
   begin
     area := Edge(T.X1, T.Y1, T.X2, T.Y2, T.X3, T.Y3);
     if area = 0 then
@@ -226,6 +245,8 @@ var
     if minY < 0 then minY := 0;
     if maxX >= FZB.Width then maxX := FZB.Width - 1;
     if maxY >= FZB.Height then maxY := FZB.Height - 1;
+    if (minX > maxX) or (minY > maxY) then
+      Exit;
 
     w0StepX := -(T.Y3 - T.Y2);
     w1StepX := -(T.Y1 - T.Y3);
@@ -236,34 +257,126 @@ var
     w0Start := Edge(T.X2, T.Y2, T.X3, T.Y3, minX, minY);
     w1Start := Edge(T.X3, T.Y3, T.X1, T.Y1, minX, minY);
     w2Start := Edge(T.X1, T.Y1, T.X2, T.Y2, minX, minY);
+    znum := (w0Start * Int64(T.Z1)) + (w1Start * Int64(T.Z2)) + (w2Start * Int64(T.Z3));
+    zStartRow := TFixed(znum div area);
+    znum := (w0StepX * Int64(T.Z1)) + (w1StepX * Int64(T.Z2)) + (w2StepX * Int64(T.Z3));
+    zStepX := TFixed(znum div area);
+    znum := (w0StepY * Int64(T.Z1)) + (w1StepY * Int64(T.Z2)) + (w2StepY * Int64(T.Z3));
+    zStepY := TFixed(znum div area);
 
     for y := minY to maxY do
     begin
       w0 := w0Start;
       w1 := w1Start;
       w2 := w2Start;
+      { cheap per-scanline reject using edge ranges at minX/maxX }
+      w0End := w0 + w0StepX * (maxX - minX);
+      w1End := w1 + w1StepX * (maxX - minX);
+      w2End := w2 + w2StepX * (maxX - minX);
+      if w0 < w0End then begin minW0 := w0; maxW0 := w0End; end else begin minW0 := w0End; maxW0 := w0; end;
+      if w1 < w1End then begin minW1 := w1; maxW1 := w1End; end else begin minW1 := w1End; maxW1 := w1; end;
+      if w2 < w2End then begin minW2 := w2; maxW2 := w2End; end else begin minW2 := w2End; maxW2 := w2; end;
+      s0 := 0; s1 := 0; s2 := 0;
+      if minW0 > 0 then s0 := 1 else if maxW0 < 0 then s0 := -1;
+      if minW1 > 0 then s1 := 1 else if maxW1 < 0 then s1 := -1;
+      if minW2 > 0 then s2 := 1 else if maxW2 < 0 then s2 := -1;
+      allInside := (s0 <> 0) and (s1 <> 0) and (s2 <> 0) and (s0 = s1) and (s1 = s2);
+      if (s0 <> 0) and (s1 <> 0) and (s2 <> 0) then
+      begin
+        if not allInside then
+        begin
+          w0Start := w0Start + w0StepY;
+          w1Start := w1Start + w1StepY;
+          w2Start := w2Start + w2StepY;
+          zStartRow := zStartRow + zStepY;
+          Continue;
+        end;
+      end;
+      rowPtr := rawPixels;
+      Inc(rowPtr, y * rawStride + minX);
+      zPtr := @FZB.Z[y * FZB.Width + minX];
+      stampPtr := @FZB.StampBuf[y * FZB.Width + minX];
+      zVal := zStartRow;
+      if allInside and (not T.UseIntensity) and (not T.UsePhong) and
+        (T.C0 = T.C1) and (T.C1 = T.C2) then
+      begin
+        flatColor := T.C0;
+        SpanZFill8(
+          rowPtr,
+          zPtr,
+          stampPtr,
+          maxX - minX + 1,
+          zVal,
+          zStepX,
+          flatColor,
+          FZB.Stamp,
+          FZB.ClearValue
+        );
+        w0Start := w0Start + w0StepY;
+        w1Start := w1Start + w1StepY;
+        w2Start := w2Start + w2StepY;
+        zStartRow := zStartRow + zStepY;
+        Continue;
+      end;
+      if allInside and T.UseIntensity and (not T.UsePhong) then
+      begin
+        inum := (w0 * Int64(T.I0)) + (w1 * Int64(T.I1)) + (w2 * Int64(T.I2));
+        iStart := TFixed(inum div area);
+        inum := (w0StepX * Int64(T.I0)) + (w1StepX * Int64(T.I1)) + (w2StepX * Int64(T.I2));
+        iStepX := TFixed(inum div area);
+        levelStart := TFixed(Int64(iStart) * (SHADE_LEVELS - 1));
+        levelStep := TFixed(Int64(iStepX) * (SHADE_LEVELS - 1));
+        shadeRow := ShadeRowPtr(T.BaseColor);
+        SpanZShadeRamp8(
+          rowPtr,
+          zPtr,
+          stampPtr,
+          maxX - minX + 1,
+          zVal,
+          zStepX,
+          levelStart,
+          levelStep,
+          shadeRow,
+          FZB.Stamp,
+          FZB.ClearValue
+        );
+        w0Start := w0Start + w0StepY;
+        w1Start := w1Start + w1StepY;
+        w2Start := w2Start + w2StepY;
+        zStartRow := zStartRow + zStepY;
+        Continue;
+      end;
       for x := minX to maxX do
       begin
-        if ((w0 >= 0) and (w1 >= 0) and (w2 >= 0)) or
-           ((w0 <= 0) and (w1 <= 0) and (w2 <= 0)) then
+        if allInside or
+          (((w0 >= 0) and (w1 >= 0) and (w2 >= 0)) or
+           ((w0 <= 0) and (w1 <= 0) and (w2 <= 0))) then
         begin
-          znum := (w0 * Int64(T.Z1)) + (w1 * Int64(T.Z2)) + (w2 * Int64(T.Z3));
-          z := TFixed(znum div area);
-          idx := y * FZB.Width + x;
-          if z <= FZB.Z[idx] then
+          z := zVal;
+          if stampPtr^ <> FZB.Stamp then
           begin
-            FZB.Z[idx] := z;
+            stampPtr^ := FZB.Stamp;
+            zPtr^ := FZB.ClearValue;
+          end;
+          if z <= zPtr^ then
+          begin
+            zPtr^ := z;
             cval := ShadeTriColor(T, w0, w1, w2, area);
-            rawPixels[y * rawStride + x] := cval;
+            rowPtr^ := cval;
           end;
         end;
         w0 := w0 + w0StepX;
         w1 := w1 + w1StepX;
         w2 := w2 + w2StepX;
+        zVal := zVal + zStepX;
+        Inc(rowPtr);
+        Inc(zPtr);
+        Inc(stampPtr);
       end;
       w0Start := w0Start + w0StepY;
       w1Start := w1Start + w1StepY;
       w2Start := w2Start + w2StepY;
+      zStartRow := zStartRow + zStepY;
     end;
   end;
 
@@ -273,12 +386,19 @@ var
     area, w0, w1, w2: Int64;
     x, y: Integer;
     z: TFixed;
-    idx: Integer;
+    zStartRow: TFixed;
+    zStepX, zStepY: TFixed;
+    zVal: TFixed;
     znum: Int64;
     cval: Byte;
     w0Start, w1Start, w2Start: Int64;
     w0StepX, w1StepX, w2StepX: Int64;
     w0StepY, w1StepY, w2StepY: Int64;
+    w0End, w1End, w2End: Int64;
+    minW0, maxW0, minW1, maxW1, minW2, maxW2: Int64;
+    s0, s1, s2: Integer;
+    zPtr: ^TFixed;
+    stampPtr: PCardinal;
   begin
     area := Edge(T.X1, T.Y1, T.X2, T.Y2, T.X3, T.Y3);
     if area = 0 then
@@ -301,6 +421,8 @@ var
     if minY < 0 then minY := 0;
     if maxX >= FZB.Width then maxX := FZB.Width - 1;
     if maxY >= FZB.Height then maxY := FZB.Height - 1;
+    if (minX > maxX) or (minY > maxY) then
+      Exit;
 
     w0StepX := -(T.Y3 - T.Y2);
     w1StepX := -(T.Y1 - T.Y3);
@@ -311,23 +433,56 @@ var
     w0Start := Edge(T.X2, T.Y2, T.X3, T.Y3, minX, minY);
     w1Start := Edge(T.X3, T.Y3, T.X1, T.Y1, minX, minY);
     w2Start := Edge(T.X1, T.Y1, T.X2, T.Y2, minX, minY);
+    znum := (w0Start * Int64(T.Z1)) + (w1Start * Int64(T.Z2)) + (w2Start * Int64(T.Z3));
+    zStartRow := TFixed(znum div area);
+    znum := (w0StepX * Int64(T.Z1)) + (w1StepX * Int64(T.Z2)) + (w2StepX * Int64(T.Z3));
+    zStepX := TFixed(znum div area);
+    znum := (w0StepY * Int64(T.Z1)) + (w1StepY * Int64(T.Z2)) + (w2StepY * Int64(T.Z3));
+    zStepY := TFixed(znum div area);
 
     for y := minY to maxY do
     begin
       w0 := w0Start;
       w1 := w1Start;
       w2 := w2Start;
+      w0End := w0 + w0StepX * (maxX - minX);
+      w1End := w1 + w1StepX * (maxX - minX);
+      w2End := w2 + w2StepX * (maxX - minX);
+      if w0 < w0End then begin minW0 := w0; maxW0 := w0End; end else begin minW0 := w0End; maxW0 := w0; end;
+      if w1 < w1End then begin minW1 := w1; maxW1 := w1End; end else begin minW1 := w1End; maxW1 := w1; end;
+      if w2 < w2End then begin minW2 := w2; maxW2 := w2End; end else begin minW2 := w2End; maxW2 := w2; end;
+      s0 := 0; s1 := 0; s2 := 0;
+      if minW0 > 0 then s0 := 1 else if maxW0 < 0 then s0 := -1;
+      if minW1 > 0 then s1 := 1 else if maxW1 < 0 then s1 := -1;
+      if minW2 > 0 then s2 := 1 else if maxW2 < 0 then s2 := -1;
+      if (s0 <> 0) and (s1 <> 0) and (s2 <> 0) then
+      begin
+        if not ((s0 = s1) and (s1 = s2)) then
+        begin
+          w0Start := w0Start + w0StepY;
+          w1Start := w1Start + w1StepY;
+          w2Start := w2Start + w2StepY;
+          zStartRow := zStartRow + zStepY;
+          Continue;
+        end;
+      end;
+      zPtr := @FZB.Z[y * FZB.Width + minX];
+      stampPtr := @FZB.StampBuf[y * FZB.Width + minX];
+      zVal := zStartRow;
       for x := minX to maxX do
       begin
         if ((w0 >= 0) and (w1 >= 0) and (w2 >= 0)) or
            ((w0 <= 0) and (w1 <= 0) and (w2 <= 0)) then
         begin
-          znum := (w0 * Int64(T.Z1)) + (w1 * Int64(T.Z2)) + (w2 * Int64(T.Z3));
-          z := TFixed(znum div area);
-          idx := y * FZB.Width + x;
-          if z <= FZB.Z[idx] then
+          z := zVal;
+          if stampPtr^ <> FZB.Stamp then
           begin
-            FZB.Z[idx] := z;
+            stampPtr^ := FZB.Stamp;
+            zPtr^ := FZB.ClearValue;
+          end;
+          if z <= zPtr^ then
+          begin
+            zPtr^ := z;
             cval := ShadeTriColor(T, w0, w1, w2, area);
             R.Pixel(x, y, cval);
           end;
@@ -335,10 +490,14 @@ var
         w0 := w0 + w0StepX;
         w1 := w1 + w1StepX;
         w2 := w2 + w2StepX;
+        zVal := zVal + zStepX;
+        Inc(zPtr);
+        Inc(stampPtr);
       end;
       w0Start := w0Start + w0StepY;
       w1Start := w1Start + w1StepY;
       w2Start := w2Start + w2StepY;
+      zStartRow := zStartRow + zStepY;
     end;
   end;
 begin
@@ -352,26 +511,16 @@ begin
     SetLength(idxs, Batch.Count);
     for i := 0 to Batch.Count - 1 do
       idxs[i] := i;
-    // Simple insertion sort by minY/maxY to improve cache locality.
+    // Simple insertion sort by average Z (front-to-back).
     for i := 1 to Batch.Count - 1 do
     begin
       key := idxs[i];
-      keyMinY := Batch.Tris[key].Y1;
-      keyMaxY := Batch.Tris[key].Y1;
-      if Batch.Tris[key].Y2 < keyMinY then keyMinY := Batch.Tris[key].Y2;
-      if Batch.Tris[key].Y3 < keyMinY then keyMinY := Batch.Tris[key].Y3;
-      if Batch.Tris[key].Y2 > keyMaxY then keyMaxY := Batch.Tris[key].Y2;
-      if Batch.Tris[key].Y3 > keyMaxY then keyMaxY := Batch.Tris[key].Y3;
+      keyMinY := Integer((Int64(Batch.Tris[key].Z1) + Int64(Batch.Tris[key].Z2) + Int64(Batch.Tris[key].Z3)) div 3);
       j := i - 1;
       while j >= 0 do
       begin
-        cmpMinY := Batch.Tris[idxs[j]].Y1;
-        cmpMaxY := Batch.Tris[idxs[j]].Y1;
-        if Batch.Tris[idxs[j]].Y2 < cmpMinY then cmpMinY := Batch.Tris[idxs[j]].Y2;
-        if Batch.Tris[idxs[j]].Y3 < cmpMinY then cmpMinY := Batch.Tris[idxs[j]].Y3;
-        if Batch.Tris[idxs[j]].Y2 > cmpMaxY then cmpMaxY := Batch.Tris[idxs[j]].Y2;
-        if Batch.Tris[idxs[j]].Y3 > cmpMaxY then cmpMaxY := Batch.Tris[idxs[j]].Y3;
-        if (cmpMinY < keyMinY) or ((cmpMinY = keyMinY) and (cmpMaxY <= keyMaxY)) then
+        cmpMinY := Integer((Int64(Batch.Tris[idxs[j]].Z1) + Int64(Batch.Tris[idxs[j]].Z2) + Int64(Batch.Tris[idxs[j]].Z3)) div 3);
+        if cmpMinY <= keyMinY then
           Break;
         idxs[j + 1] := idxs[j];
         Dec(j);

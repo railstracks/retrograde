@@ -35,12 +35,17 @@ type
     FaceNormals: array of TVec3;
     VertexNormals: array of TVec3;
     TexCoords: array of TVec2;
+    FaceTex : array of Byte;
+    FaceUVScale : array of TVec2;
+    FaceUVOffset: array of TVec2;
+    FaceUVRot   : array of TFixed;
     Color    : Byte;
     Radiance : TFixed;
     FaceRadiance: array of TFixed;
   end;
 
 procedure S3DMeshInitCube(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
+procedure S3DMeshInitCubeUV(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 procedure S3DMeshBuildFaceNormals(var Mesh: TS3DMesh);
 procedure S3DMeshBuildVertexNormals(var Mesh: TS3DMesh);
@@ -101,6 +106,108 @@ begin
   S3DMeshBuildEdgeFaces(Mesh);
 end;
 
+procedure S3DMeshInitCubeUV(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
+var
+  h: TFixed;
+  base: Integer;
+  u0, u1, v0, v1: TFixed;
+  i: Integer;
+  procedure SetVert(Index: Integer; X, Y, Z, U, V: TFixed);
+  begin
+    Mesh.Vertices[Index] := Vec3(X, Y, Z);
+    Mesh.TexCoords[Index] := Vec2(U, V);
+  end;
+  procedure SetFace(Index: Integer; A, B, C: Word);
+  begin
+    Mesh.Faces[Index].V0 := A;
+    Mesh.Faces[Index].V1 := B;
+    Mesh.Faces[Index].V2 := C;
+  end;
+begin
+  h := Size div 2;
+  u0 := 0;
+  v0 := 0;
+  u1 := FP_ONE;
+  v1 := FP_ONE;
+
+  SetLength(Mesh.Vertices, 24);
+  SetLength(Mesh.TexCoords, 24);
+  SetLength(Mesh.Faces, 12);
+
+  base := 0;
+  { +Z front }
+  SetVert(base + 0, -h, -h,  h, u0, v0);
+  SetVert(base + 1,  h, -h,  h, u1, v0);
+  SetVert(base + 2,  h,  h,  h, u1, v1);
+  SetVert(base + 3, -h,  h,  h, u0, v1);
+  SetFace(0, base + 0, base + 1, base + 2);
+  SetFace(1, base + 0, base + 2, base + 3);
+
+  base := 4;
+  { -Z back }
+  SetVert(base + 0,  h, -h, -h, u0, v0);
+  SetVert(base + 1, -h, -h, -h, u1, v0);
+  SetVert(base + 2, -h,  h, -h, u1, v1);
+  SetVert(base + 3,  h,  h, -h, u0, v1);
+  SetFace(2, base + 0, base + 1, base + 2);
+  SetFace(3, base + 0, base + 2, base + 3);
+
+  base := 8;
+  { -X left }
+  SetVert(base + 0, -h, -h, -h, u0, v0);
+  SetVert(base + 1, -h, -h,  h, u1, v0);
+  SetVert(base + 2, -h,  h,  h, u1, v1);
+  SetVert(base + 3, -h,  h, -h, u0, v1);
+  SetFace(4, base + 0, base + 1, base + 2);
+  SetFace(5, base + 0, base + 2, base + 3);
+
+  base := 12;
+  { +X right }
+  SetVert(base + 0,  h, -h,  h, u0, v0);
+  SetVert(base + 1,  h, -h, -h, u1, v0);
+  SetVert(base + 2,  h,  h, -h, u1, v1);
+  SetVert(base + 3,  h,  h,  h, u0, v1);
+  SetFace(6, base + 0, base + 1, base + 2);
+  SetFace(7, base + 0, base + 2, base + 3);
+
+  base := 16;
+  { +Y top }
+  SetVert(base + 0, -h,  h,  h, u0, v0);
+  SetVert(base + 1,  h,  h,  h, u1, v0);
+  SetVert(base + 2,  h,  h, -h, u1, v1);
+  SetVert(base + 3, -h,  h, -h, u0, v1);
+  SetFace(8, base + 0, base + 1, base + 2);
+  SetFace(9, base + 0, base + 2, base + 3);
+
+  base := 20;
+  { -Y bottom }
+  SetVert(base + 0, -h, -h, -h, u0, v0);
+  SetVert(base + 1,  h, -h, -h, u1, v0);
+  SetVert(base + 2,  h, -h,  h, u1, v1);
+  SetVert(base + 3, -h, -h,  h, u0, v1);
+  SetFace(10, base + 0, base + 1, base + 2);
+  SetFace(11, base + 0, base + 2, base + 3);
+
+  Mesh.Color := Color;
+  Mesh.Radiance := FP_ONE;
+  SetLength(Mesh.FaceRadiance, 0);
+  SetLength(Mesh.FaceTex, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVScale, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVOffset, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVRot, Length(Mesh.Faces));
+  for i := 0 to Length(Mesh.Faces) - 1 do
+  begin
+    Mesh.FaceTex[i] := 0;
+    Mesh.FaceUVScale[i] := Vec2(FP_ONE, FP_ONE);
+    Mesh.FaceUVOffset[i] := Vec2(0, 0);
+    Mesh.FaceUVRot[i] := 0;
+  end;
+
+  S3DMeshBuildFaceNormals(Mesh);
+  S3DMeshBuildVertexNormals(Mesh);
+  S3DMeshBuildEdgeFaces(Mesh);
+end;
+
 procedure S3DMeshInitSphere(var Mesh: TS3DMesh; Size: TFixed; Color: Byte);
 var
   r: TFixed;
@@ -130,6 +237,17 @@ begin
   Mesh.Color := Color;
   Mesh.Radiance := FP_ONE;
   SetLength(Mesh.FaceRadiance, 0);
+  SetLength(Mesh.FaceTex, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVScale, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVOffset, Length(Mesh.Faces));
+  SetLength(Mesh.FaceUVRot, Length(Mesh.Faces));
+  for i := 0 to Length(Mesh.Faces) - 1 do
+  begin
+    Mesh.FaceTex[i] := 0;
+    Mesh.FaceUVScale[i] := Vec2(FP_ONE, FP_ONE);
+    Mesh.FaceUVOffset[i] := Vec2(0, 0);
+    Mesh.FaceUVRot[i] := 0;
+  end;
 
   SetLength(Mesh.TexCoords, Length(Mesh.Vertices));
   for i := 0 to Length(Mesh.Vertices) - 1 do

@@ -7,6 +7,9 @@ interface
 uses
   S3DCore;
 
+const
+  SHADE_LEVELS = 16;
+
 type
   TVgaPalette6  = array[0..255, 0..2] of Byte;
   TVgaPalette32 = array[0..255] of Cardinal;
@@ -14,6 +17,7 @@ type
 procedure BuildVgaPalette6(out Pal: TVgaPalette6);
 procedure BuildVgaPalette32(out Pal: TVgaPalette32);
 function ShadeColor(Base: Byte; Intensity: TFixed): Byte;
+function ShadeRowPtr(Base: Byte): PByte;
 
 implementation
 
@@ -25,8 +29,6 @@ const
     (63, 21, 21), (63, 21, 63), (63, 63, 21), (63, 63, 63)
   );
   VGA_CUBE_STEPS: array[0..5] of Byte = (0, 12, 24, 36, 48, 63);
-  SHADE_LEVELS = 16;
-
 type
   TShadeRamp = array[0..255, 0..SHADE_LEVELS - 1] of Byte;
 
@@ -146,6 +148,12 @@ begin
   if level < 0 then level := 0;
   if level > SHADE_LEVELS - 1 then level := SHADE_LEVELS - 1;
   Result := ShadeRamp[Base][level];
+end;
+
+function ShadeRowPtr(Base: Byte): PByte;
+begin
+  EnsureShadeRamp;
+  Result := @ShadeRamp[Base][0];
 end;
 
 end.

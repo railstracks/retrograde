@@ -11,7 +11,7 @@ type
 procedure BuildTexturedBatch(
   const Cam: TCamera3D;
   const World: TS3DWorld;
-  const Tex: TTexture2D;
+  const TexList: array of TTexture2D;
   Mode: TTexShadeMode;
   var Batch: TS3DTriBatch
 );
@@ -19,6 +19,7 @@ procedure BuildTexturedBatch(
 
 ### Notes
 - Uses mesh UVs (`TS3DMesh.TexCoords`) to populate per-triangle texture coordinates.
+- Supports per-face texture indices via `TS3DMesh.FaceTex` and UV transforms (`FaceUVScale`, `FaceUVOffset`, `FaceUVRot`).
 - `Mode` controls lighting: unlit, per-face Lambert, per-vertex Gouraud, or per-pixel Phong.
 - Batch triangles include raw texture pointers and per-vertex UVs for the rasterizer.
 

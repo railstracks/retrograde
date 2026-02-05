@@ -45,6 +45,9 @@ type
     Width  : Integer;
     Height : Integer;
     Z      : array of TFixed;
+    Stamp  : Cardinal;
+    ClearValue : TFixed;
+    StampBuf   : array of Cardinal;
   end;
 
 procedure S3DTriBatchInit(var Batch: TS3DTriBatch; Capacity: Integer);
@@ -93,24 +96,41 @@ begin
   ZB.Width := W;
   ZB.Height := H;
   SetLength(ZB.Z, W * H);
+  SetLength(ZB.StampBuf, W * H);
+  ZB.Stamp := 1;
+  ZB.ClearValue := High(TFixed);
 end;
 
 procedure S3DZClear(var ZB: TS3DZBuffer; Value: TFixed);
-var
-  i: Integer;
 begin
-  for i := 0 to Length(ZB.Z) - 1 do
-    ZB.Z[i] := Value;
+  ZB.ClearValue := Value;
+  Inc(ZB.Stamp);
+  if ZB.Stamp = 0 then
+  begin
+    if Length(ZB.StampBuf) > 0 then
+      FillChar(ZB.StampBuf[0], Length(ZB.StampBuf) * SizeOf(Cardinal), 0);
+    ZB.Stamp := 1;
+  end;
 end;
 
 function S3DZGet(const ZB: TS3DZBuffer; X, Y: Integer): TFixed; inline;
+var
+  idx: Integer;
 begin
-  Result := ZB.Z[Y * ZB.Width + X];
+  idx := Y * ZB.Width + X;
+  if ZB.StampBuf[idx] <> ZB.Stamp then
+    Exit(ZB.ClearValue);
+  Result := ZB.Z[idx];
 end;
 
 procedure S3DZSet(var ZB: TS3DZBuffer; X, Y: Integer; Z: TFixed); inline;
+var
+  idx: Integer;
 begin
-  ZB.Z[Y * ZB.Width + X] := Z;
+  idx := Y * ZB.Width + X;
+  if ZB.StampBuf[idx] <> ZB.Stamp then
+    ZB.StampBuf[idx] := ZB.Stamp;
+  ZB.Z[idx] := Z;
 end;
 
 procedure S3DZFillTri(

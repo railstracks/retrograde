@@ -370,9 +370,12 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Solid 3D spot lights (cone attenuation)
 * Solid 3D shader modes (unlit/Lambert/Gouraud/Phong)
 * Texture-mapped 3D pipeline (textured batch + textured rasterizer)
+* Stamped Z-buffer clear (lazy clear per frame) for solid/textured pipelines
+* ASM span loops for Z+fill/blit/shade ramp on DOS (GO32V2)
 * Swept AABB collision checks via `TS3DWorld.MoveTo`
 * Actor movement helpers (`S3DAct`) with local-axis movement and collision reporting
 * Simple sphere primitive for collision testing (`S3DMeshInitSphere`)
+* Optional profiler HUD (build/raster/present/Z-clear timing)
 
 ### Known limitation
 
@@ -394,15 +397,14 @@ The engine architecture accounts for this; game logic should not attempt to “f
 * Isometric tile rendering
 * Survival / simulation gameplay framework
 * VGA palette control
-* VGA vsync wait (`$3DA`)
 * Tilemaps
 * UI widgets
 * Software 3D / wireframe mode (full pipeline)
 * Texture animation + UV transforms
 * Swept mesh collision path (beyond AABB)
 * Optional ASM fast-paths for collision overlap and 3D raster setup
-* Rasterization performance pass (fill + Z-buffer)
-* Lighting/collision performance pass
+* Further rasterization performance pass (fill + Z-buffer)
+* Further lighting/collision performance pass
 * Game framework layer
 * Resource management
 

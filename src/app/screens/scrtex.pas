@@ -8,6 +8,7 @@ uses
   Screen,
   InpState,
   Render,
+  AppPerf,
   S3DCore,
   S3DWorld,
   S3DAct,
@@ -33,7 +34,7 @@ type
     FMesh     : TS3DMesh;
     FShaderMode  : TTexShaderMode;
     FShaderHeld  : Boolean;
-    FTex      : TTexture2D;
+    FTexList  : array of TTexture2D;
     FTexOk    : Boolean;
   public
     constructor Create; override;
@@ -71,14 +72,19 @@ begin
   S3DTriBatchInit(FBatch, 64);
   FShaderMode := tmLambert;
   FShaderHeld := False;
-  FTex := nil;
+  SetLength(FTexList, 0);
   FTexOk := False;
 end;
 
 destructor TTexScreen.Destroy;
 begin
-  if Assigned(FTex) then
-    FTex.Free;
+  if Length(FTexList) > 0 then
+  begin
+    if Assigned(FTexList[0]) then
+      FTexList[0].Free;
+    if (Length(FTexList) > 1) and Assigned(FTexList[1]) then
+      FTexList[1].Free;
+  end;
   FRenderer.Free;
   FCam.Free;
   FWorld.Free;
@@ -89,9 +95,11 @@ procedure TTexScreen.Enter;
 var
   obj: TS3DObject;
   texPath: String;
+  texPath2: String;
   transparent: Integer;
+  i: Integer;
 begin
-  S3DMeshInitCube(FMesh, FixedFromInt(200), 14);
+  S3DMeshInitCubeUV(FMesh, FixedFromInt(200), 14);
   FWorld.Clear;
   FWorld.InitObject(obj, @FMesh);
   obj.Pos := Vec3(0, 0, 0);
@@ -113,10 +121,46 @@ begin
   FShaderMode := tmLambert;
   FShaderHeld := False;
 
+  SetLength(FTexList, 2);
   texPath := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'grass.pcx');
-  if Assigned(FTex) then
-    FreeAndNil(FTex);
-  FTexOk := LoadPCXTexture(texPath, $FFFFFFFF, FTex, transparent);
+  texPath2 := AssetPath('assets' + PathDelim + 'pcx' + PathDelim + 'mcrate.pcx');
+  if Assigned(FTexList[0]) then
+    FreeAndNil(FTexList[0]);
+  if Assigned(FTexList[1]) then
+    FreeAndNil(FTexList[1]);
+  FTexOk := LoadPCXTexture(texPath, $FFFFFFFF, FTexList[0], transparent);
+  FTexOk := FTexOk and LoadPCXTexture(texPath2, $FFFFFFFF, FTexList[1], transparent);
+
+  if Length(FMesh.FaceTex) = Length(FMesh.Faces) then
+  begin
+    for i := 0 to Length(FMesh.Faces) - 1 do
+      FMesh.FaceTex[i] := 0;
+    if Length(FMesh.FaceTex) >= 12 then
+    begin
+      FMesh.FaceTex[4] := 1;
+      FMesh.FaceTex[5] := 1;
+      FMesh.FaceTex[6] := 1;
+      FMesh.FaceTex[7] := 1;
+    end;
+  end;
+  if Length(FMesh.FaceUVScale) = Length(FMesh.Faces) then
+  begin
+    for i := 0 to Length(FMesh.FaceUVScale) - 1 do
+    begin
+      FMesh.FaceUVScale[i] := Vec2(FP_ONE, FP_ONE);
+      FMesh.FaceUVOffset[i] := Vec2(0, 0);
+      FMesh.FaceUVRot[i] := 0;
+    end;
+    if Length(FMesh.FaceUVScale) >= 12 then
+    begin
+      FMesh.FaceUVScale[8] := Vec2(FixedFromInt(2), FixedFromInt(2));
+      FMesh.FaceUVScale[9] := Vec2(FixedFromInt(2), FixedFromInt(2));
+      FMesh.FaceUVScale[10] := Vec2(FixedFromInt(2), FixedFromInt(2));
+      FMesh.FaceUVScale[11] := Vec2(FixedFromInt(2), FixedFromInt(2));
+      FMesh.FaceUVRot[8] := FixedFromFloat(DegToRad(20));
+      FMesh.FaceUVOffset[9] := Vec2(FixedFromFloat(0.1), FixedFromFloat(0.05));
+    end;
+  end;
 
   FCam.Pos := Vec3(FixedFromInt(0), FixedFromInt(200), FixedFromInt(-600));
   FCam.Rot := Vec3(0, 0, 0);
@@ -239,28 +283,18 @@ begin
   begin
     FRenderer.SetLighting(FWorld);
     case FShaderMode of
-      tmUnlit: BuildTexturedBatch(FCam, FWorld, FTex, tsUnlit, FBatch);
-      tmLambert: BuildTexturedBatch(FCam, FWorld, FTex, tsLambert, FBatch);
-      tmGouraud: BuildTexturedBatch(FCam, FWorld, FTex, tsGouraud, FBatch);
-      tmPhong: BuildTexturedBatch(FCam, FWorld, FTex, tsPhong, FBatch);
+      tmUnlit: BuildTexturedBatch(FCam, FWorld, FTexList, tsUnlit, FBatch);
+      tmLambert: BuildTexturedBatch(FCam, FWorld, FTexList, tsLambert, FBatch);
+      tmGouraud: BuildTexturedBatch(FCam, FWorld, FTexList, tsGouraud, FBatch);
+      tmPhong: BuildTexturedBatch(FCam, FWorld, FTexList, tsPhong, FBatch);
     end;
+    PerfMarkBuild;
+    PerfMarkRasterStart;
     FRenderer.Draw(R, FBatch);
+    PerfMarkRasterEnd;
   end;
 
-  case FShaderMode of
-    tmUnlit: s := 'SHD:0';
-    tmLambert: s := 'SHD:1';
-    tmGouraud: s := 'SHD:2';
-    tmPhong: s := 'SHD:3';
-  end;
-  x := 6;
-  y := 6;
-  for row := 1 to Length(s) do
-  begin
-    ch := s[row];
-    DrawChar(ch, x, y, 15);
-    Inc(x, 8);
-  end;
+  { shader HUD removed }
 end;
 
 end.

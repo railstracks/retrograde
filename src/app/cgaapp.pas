@@ -19,12 +19,20 @@ uses
   ScrDem2D,
   Screen;
 
+const
+  JOY_AXES_ENABLED = False;
+  JOY_AXIS_POLL_FRAMES = 5;
+  JOY_BUTTONS_ENABLED = False;
+
 procedure AppCGA;
 var
   Input: TInpState;
   frameStart: QWord;
 begin
   SetRenderMode(rmBasic2D);
+  SetJoystickAxesEnabled(JOY_AXES_ENABLED);
+  SetJoystickAxisPollInterval(JOY_AXIS_POLL_FRAMES);
+  SetJoystickButtonsEnabled(JOY_BUTTONS_ENABLED);
   PerfInit;
   SetScreen(TDemo2DScreen.Create);
 
