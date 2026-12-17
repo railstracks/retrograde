@@ -178,7 +178,10 @@ begin
 
     if bank <> lastBank then
     begin
-      VbeSetBank(bank);
+      { VBE 4F05h takes the window position in units of WinGranularity,
+        not of WinSize: on a card with a 4 KB granularity and a 64 KB
+        window, window-sized bank N starts at position N * 16. }
+      VbeSetBank(Word(bank * (BankSizeBytes div BankGranBytes)));
       lastBank := bank;
     end;
 

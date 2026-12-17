@@ -101,7 +101,7 @@ Notes:
   - `src/engine/core/engsnds8.pas` for SB8.
   - `src/engine/core/engsndpc.pas` for PC speaker (PIT channel 2).
 - `src/engine/core/engmidi.pas` is the MIDI facade; shared types live in `src/engine/core/engmidty.pas`.
-- DOS MIDI backend: `src/engine/core/engmidid.pas` (MPU-401 UART at `0x330`); Linux stub: `src/engine/core/engmidil.pas`.
+- DOS MIDI backend: `src/engine/core/engmidid.pas` (MPU-401 UART at `0x330`; status bits 6 (DRR) and 7 (DSR) are active low); Linux stub: `src/engine/core/engmidil.pas`.
 - `ScrMgr.UpdateCurrentScreen` calls `MidiUpdate` every frame.
 - `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode. `smAuto` on DOS attempts SB16 → SB8 → PC speaker.
 - If `SoundSetMode` is not called, the default is `smNone` and the sound stack is not initialized.
@@ -182,7 +182,7 @@ Screen -> Renderer -> Surface -> Backend -> Hardware/OS
   - 2x upscale from 320x200 when using the default surface; scale=1 when the surface matches the mode
   - VBE calls use a persistent DOS buffer (`global_dos_alloc`) via `EnsureVbeDosBuffer`
   - `Registers` is zeroed before every BIOS interrupt
-  - Bank switching in `WriteVRAM` caches the last bank to avoid redundant `VbeSetBank` calls
+  - Bank switching in `WriteVRAM` caches the last bank to avoid redundant `VbeSetBank` calls, and passes 4F05h the window position in units of `WinGranularity`
 - Backend: `src/engine/render/backcga.pas` (`TCGABackend`)
   - DOS Mode 04h, 320x200x2 (4-color)
   - CGA palette set to cyan/magenta/white (bright)

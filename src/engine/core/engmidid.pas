@@ -120,7 +120,8 @@ var
 begin
   for i := 0 to 65535 do
   begin
-    if (Port[MPU_STAT] and $80) <> 0 then
+    { Bit 7 (DSR) is active low: 0 means a byte is waiting at MPU_DATA. }
+    if (Port[MPU_STAT] and $80) = 0 then
     begin
       Data := Port[MPU_DATA];
       Exit(True);
