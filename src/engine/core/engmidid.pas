@@ -120,7 +120,8 @@ var
 begin
   for i := 0 to 65535 do
   begin
-    if (Port[MPU_STAT] and $80) <> 0 then
+    { Bit 7 (DSR) is active low: 0 means a byte is waiting at MPU_DATA. }
+    if (Port[MPU_STAT] and $80) = 0 then
     begin
       Data := Port[MPU_DATA];
       Exit(True);
@@ -420,8 +421,27 @@ begin
   end;
   if not MpuReadData(resp) or (resp <> $FE) then
   begin
-    LogMsg('MIDI.Init: no ACK');
-    Exit;
+    { No ACK. An MPU-401 already in UART mode only leaves it on FFh and
+      does not acknowledge, so reset once more; an interface that never
+      acknowledges (UART-only clones, DOSBox's mpu401=uart) is still
+      taken into UART mode below. }
+    LogMsg('MIDI.Init: no ACK, resetting again');
+    if not MpuWriteCmd($FF) then
+    begin
+      LogMsg('MIDI.Init: reset command failed');
+      Exit;
+    end;
+    if not MpuReadData(resp) or (resp <> $FE) then
+    begin
+      { Go on only if the status port still looks like an idle MPU-401:
+        ready to receive (bit 6 = 0) and no byte waiting (bit 7 = 1). }
+      if (Port[MPU_STAT] and $C0) <> $80 then
+      begin
+        LogMsg('MIDI.Init: no ACK');
+        Exit;
+      end;
+      LogMsg('MIDI.Init: no ACK, assuming a UART-only interface');
+    end;
   end;
   if not MpuWriteCmd($3F) then
   begin
