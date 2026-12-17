@@ -101,7 +101,7 @@ Notes:
   - `src/engine/core/engsnds8.pas` for SB8.
   - `src/engine/core/engsndpc.pas` for PC speaker (PIT channel 2).
 - `src/engine/core/engmidi.pas` is the MIDI facade; shared types live in `src/engine/core/engmidty.pas`.
-- DOS MIDI backend: `src/engine/core/engmidid.pas` (MPU-401 UART at `0x330`; status bits 6 (DRR) and 7 (DSR) are active low); Linux stub: `src/engine/core/engmidil.pas`.
+- DOS MIDI backend: `src/engine/core/engmidid.pas` (MPU-401 UART at `0x330`; status bits 6 (DRR) and 7 (DSR) are active low; with no ACK to `FFh` it resets once more, then enters UART mode only if the port looks like an idle MPU-401); Linux stub: `src/engine/core/engmidil.pas`.
 - `ScrMgr.UpdateCurrentScreen` calls `MidiUpdate` every frame.
 - `SoundSetMode` selects `smSB16`, `smSB8`, or `smPCSpeaker` before `EngineRun`; `SoundGetMode` exposes the active mode. `smAuto` on DOS attempts SB16 → SB8 → PC speaker.
 - If `SoundSetMode` is not called, the default is `smNone` and the sound stack is not initialized.
